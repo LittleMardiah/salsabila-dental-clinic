@@ -104,6 +104,8 @@ model MedicalVisit {
   followUpDate          DateTime?
   /// Optional clinic time label for the follow-up (e.g. "16:00 – 16:30 WIB").
   followUpTime          String?
+  /// Timestamp when H-1 follow-up reminder email was sent (prevents duplicates).
+  followUpNotifiedAt    DateTime?
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt
   photos                MedicalPhoto[]
@@ -175,10 +177,21 @@ model ClinicStatus {
 model AdminPreference {
   adminId            String    @id
   hiddenMenus        String[]  @default([])
+  /// Incremented on admin logout / credential rotation to revoke issued admin JWTs.
+  sessionVersion     Int       @default(0)
   googleAccessToken  String?
   googleRefreshToken String?
   googleTokenExpiry  DateTime? @db.Timestamptz(6)
   updatedAt          DateTime  @default(now()) @db.Timestamptz(6)
+}
+
+/// Single-use nonces for Google OAuth callback state to prevent replay attacks.
+model OAuthStateNonce {
+  nonce     String   @id
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
 }
 
 enum PaymentMethod {

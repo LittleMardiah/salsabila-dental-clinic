@@ -1,25 +1,29 @@
 export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs'
 
-import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
-import { prisma } from '@/lib/prisma';
-import { verifyAdminToken } from '@/lib/ServerAuth';
-import { randomUUID } from 'crypto';
-import { addAuditLog } from '@/lib/services/audit.service'; 
-import sharp from 'sharp';
-import busboy from 'busboy';
+import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
+import { prisma } from '@/lib/prisma'
+import { verifyAdminToken } from '@/lib/ServerAuth'
+import { randomUUID } from 'crypto'
+import { addAuditLog } from '@/lib/services/audit.service'
+import sharp from 'sharp'
+import busboy from 'busboy'
 import {
   uploadFileToDriveWithAdmin,
   deleteFileFromDriveWithAdmin,
   getOrCreateEmrFolderWithAdmin,
-} from '@/lib/googleDrive';
-import { isValidDateOnly, parsePositiveIntParam } from '@/lib/validation';
+} from '@/lib/googleDrive'
+import { isValidDateOnly, parsePositiveIntParam } from '@/lib/validation'
+import { getClientIp } from '@/lib/rate-limit'
 
-const MAX_FILE_BYTES = 50 * 1024 * 1024;
-const MAX_FILES = 10;
-const MAX_BODY_BYTES = 120 * 1024 * 1024;
+// Serverless-safe payload limits to avoid process OOM on concurrent uploads.
+const MAX_FILE_BYTES = 10 * 1024 * 1024 // 10 MB per photo
+const MAX_FILES = 6
+const MAX_BODY_BYTES = 25 * 1024 * 1024 // 25 MB total multipart payload
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 
-const boundedOptionalText = (max: number) => z.string().trim().max(max).optional();
+const boundedOptionalText = (max: number) => z.string().trim().max(max).optional()
 
 const emrSchema = z
   .object({
@@ -41,22 +45,41 @@ const emrSchema = z
       .optional(),
     followUpTime: z.string().trim().max(40).optional(),
   })
-  .strict('Field rekam medis tidak dikenal');
+  .strict('Field rekam medis tidak dikenal')
 
 class MultipartPayloadError extends Error {
   constructor(public readonly kind: 'too_large' | 'too_many_files' | 'invalid') {
-    super(kind);
+    super(kind)
   }
 }
 
-async function parseMultipartForm(req: NextRequest): Promise<{ fields: any; files: any[] }> {
-  const declaredLength = Number(req.headers.get('content-length') || 0);
+class InvalidImageError extends Error {
+  constructor(message: string) {
+    super(message)
+  }
+}
+
+type ParsedUploadedFile = {
+  fieldname: string
+  originalname: string
+  mimetype: string
+  buffer: Buffer
+}
+
+/**
+ * Streams request body directly into busboy while enforcing a strict running
+ * byte ceiling so oversized bodies abort early without buffering > MAX_BODY_BYTES.
+ */
+async function parseMultipartForm(
+  req: NextRequest
+): Promise<{ fields: Record<string, string>; files: ParsedUploadedFile[] }> {
+  const declaredLength = Number(req.headers.get('content-length') || 0)
   if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
-    throw new MultipartPayloadError('too_large');
+    throw new MultipartPayloadError('too_large')
   }
 
   return new Promise((resolve, reject) => {
-    const headers = Object.fromEntries(req.headers);
+    const headers = Object.fromEntries(req.headers)
     const bb = busboy({
       headers,
       limits: {
@@ -66,92 +89,218 @@ async function parseMultipartForm(req: NextRequest): Promise<{ fields: any; file
         fieldSize: 100_000,
         parts: 40,
       },
-    });
-    const fields: any = {};
-    const files: any[] = [];
-    let rejected = false;
+    })
+    const fields: Record<string, string> = {}
+    const files: ParsedUploadedFile[] = []
+    let rejectedKind: 'too_large' | 'too_many_files' | null = null
+    let settled = false
+
+    const fail = (err: Error) => {
+      if (settled) return
+      settled = true
+      reject(err)
+    }
 
     bb.on('field', (name, value) => {
-      fields[name] = value;
-    });
+      fields[name] = value
+    })
 
     bb.on('file', (name, file, info) => {
-      const { filename, mimeType } = info;
-      const chunks: Buffer[] = [];
-      file.on('data', (chunk) => chunks.push(chunk));
+      const { filename, mimeType } = info
+      const chunks: Buffer[] = []
+      let fileTooLarge = false
+      file.on('data', (chunk: Buffer) => {
+        if (!fileTooLarge) chunks.push(chunk)
+      })
       file.on('limit', () => {
-        rejected = true;
-      });
+        fileTooLarge = true
+        rejectedKind = 'too_large'
+        chunks.length = 0
+      })
       file.on('end', () => {
-        files.push({
-          fieldname: name,
-          originalname: String(filename || 'foto').slice(0, 255),
-          mimetype: mimeType,
-          buffer: Buffer.concat(chunks),
-        });
-      });
-    });
+        if (!fileTooLarge) {
+          files.push({
+            fieldname: name,
+            originalname: String(filename || 'foto').slice(0, 255),
+            mimetype: mimeType,
+            buffer: Buffer.concat(chunks),
+          })
+        }
+      })
+    })
 
     bb.on('filesLimit', () => {
-      rejected = true;
-    });
+      rejectedKind = 'too_many_files'
+    })
 
     bb.on('close', () => {
-      if (rejected) {
-        reject(new MultipartPayloadError(files.length > MAX_FILES ? 'too_many_files' : 'too_large'));
-        return;
+      if (settled) return
+      settled = true
+      if (rejectedKind) {
+        reject(new MultipartPayloadError(rejectedKind))
+        return
       }
-      resolve({ fields, files });
-    });
-    bb.on('error', (err) => reject(err));
+      resolve({ fields, files })
+    })
 
-    req.arrayBuffer()
-      .then((buffer) => {
-        if (buffer.byteLength > MAX_BODY_BYTES) {
-          reject(new MultipartPayloadError('too_large'));
-          return;
+    bb.on('error', (err: Error) => fail(err))
+
+    if (!req.body) {
+      fail(new MultipartPayloadError('invalid'))
+      return
+    }
+
+    const reader = req.body.getReader()
+    let totalRead = 0
+
+    const pump = async () => {
+      try {
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) {
+            bb.end()
+            break
+          }
+          totalRead += value.byteLength
+          if (totalRead > MAX_BODY_BYTES) {
+            await reader.cancel().catch(() => undefined)
+            bb.destroy()
+            fail(new MultipartPayloadError('too_large'))
+            break
+          }
+          bb.write(Buffer.from(value.buffer, value.byteOffset, value.byteLength))
         }
-        bb.end(Buffer.from(buffer));
-      })
-      .catch((err) => reject(err));
-  });
+      } catch (err) {
+        fail(err instanceof Error ? err : new MultipartPayloadError('invalid'))
+      }
+    }
+
+    void pump()
+  })
 }
 
-// Tambahkan fungsi validasi magic number untuk memastikan file benar-benar PNG/JPG
-function validateImageFormat(buffer: Buffer): { valid: boolean; mime: string | null } {
-  if (buffer.length < 8) return { valid: false, mime: null };
-  // PNG signature: 89 50 4E 47 0D 0A 1A 0A
-  const isPng = buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4E && buffer[3] === 0x47 &&
-                buffer[4] === 0x0D && buffer[5] === 0x0A && buffer[6] === 0x1A && buffer[7] === 0x0A;
-  // JPEG signature: FF D8
-  const isJpeg = buffer[0] === 0xFF && buffer[1] === 0xD8;
-  if (isPng) return { valid: true, mime: 'image/png' };
-  if (isJpeg) return { valid: true, mime: 'image/jpeg' };
-  return { valid: false, mime: null };
+function validateImageMagicBytes(buffer: Buffer): boolean {
+  if (buffer.length < 12) return false
+  const isPng =
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a
+  const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
+  const isWebp =
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  return isPng || isJpeg || isWebp
 }
 
-async function compressImage(
+/**
+ * Strictly verifies and re-encodes clinical images via `sharp`.
+ * NEVER falls back to uploading the raw original buffer if decoding fails,
+ * preventing polyglot/corrupted payloads from entering Google Drive.
+ */
+async function sanitizeAndCompressImage(
   buffer: Buffer
-): Promise<{ buffer: Buffer; mime: 'image/jpeg' | 'image/png' }> {
-  const { valid, mime } = validateImageFormat(buffer);
-  if (!valid || !mime) {
-    throw new Error('File bukan PNG atau JPEG yang valid (magic number mismatch)');
+): Promise<{ buffer: Buffer; mime: 'image/jpeg' }> {
+  if (!validateImageMagicBytes(buffer)) {
+    throw new InvalidImageError('Foto harus berupa gambar JPG, PNG, atau WEBP yang valid')
   }
-  const confirmedMime = mime as 'image/jpeg' | 'image/png';
   try {
-    return {
-      buffer: await sharp(buffer)
-        .resize(1024, 1024, { fit: 'inside', withoutEnlargement: true })
-        .jpeg({ quality: 80 })
-        .toBuffer(),
-      mime: 'image/jpeg',
-    };
+    const encoded = await sharp(buffer, { limitInputPixels: 40_000_000 })
+      .rotate()
+      .resize(1280, 1280, { fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: 80 })
+      .toBuffer()
+    return { buffer: encoded, mime: 'image/jpeg' }
+  } catch {
+    throw new InvalidImageError('Foto tidak dapat diproses. Pastikan file adalah gambar JPG/PNG/WEBP yang valid')
+  }
+}
+
+async function prepareValidatedPhotos(
+  files: ParsedUploadedFile[]
+): Promise<{ originalname: string; buffer: Buffer; mime: 'image/jpeg' }[]> {
+  const prepared: { originalname: string; buffer: Buffer; mime: 'image/jpeg' }[] = []
+  for (const file of files) {
+    if (file.buffer.length === 0) {
+      throw new InvalidImageError('File foto kosong tidak diizinkan')
+    }
+    if (file.buffer.length > MAX_FILE_BYTES) {
+      throw new MultipartPayloadError('too_large')
+    }
+    const sanitized = await sanitizeAndCompressImage(file.buffer)
+    prepared.push({
+      originalname: file.originalname,
+      buffer: sanitized.buffer,
+      mime: sanitized.mime,
+    })
+  }
+  return prepared
+}
+
+async function deletePhotoFromDrive(fileId: string, adminUsername: string) {
+  if (!fileId) return
+  try {
+    await deleteFileFromDriveWithAdmin(fileId, adminUsername)
   } catch (err) {
     console.error(
-      'Compression failed, using original:',
+      '[EMR Upload] gagal menghapus foto dari Drive:',
       err instanceof Error ? err.message : 'unknown error'
-    );
-    return { buffer, mime: confirmedMime };
+    )
+  }
+}
+
+async function uploadPreparedPhotosWithRollback(
+  preparedPhotos: { originalname: string; buffer: Buffer; mime: 'image/jpeg' }[],
+  patientId: number,
+  visitId: number,
+  adminUsername: string
+) {
+  if (preparedPhotos.length === 0) return []
+
+  const uploadedDriveFileIds: string[] = []
+  const createdPhotoIds: number[] = []
+  const folderId = await getOrCreateEmrFolderWithAdmin(patientId, visitId, adminUsername)
+
+  try {
+    const uploadedPhotos = []
+    for (const file of preparedPhotos) {
+      const fileName = `${randomUUID()}.jpg`
+      const { fileId, webViewLink } = await uploadFileToDriveWithAdmin(
+        file.buffer,
+        fileName,
+        file.mime,
+        folderId,
+        adminUsername
+      )
+      uploadedDriveFileIds.push(fileId)
+
+      const photo = await prisma.medicalPhoto.create({
+        data: {
+          visitId,
+          fileId,
+          fileUrl: webViewLink,
+          fileName: file.originalname,
+        },
+      })
+      createdPhotoIds.push(photo.id)
+      uploadedPhotos.push(photo)
+    }
+    return uploadedPhotos
+  } catch (err) {
+    // Roll back partially uploaded Drive files and DB photo rows from this request.
+    if (createdPhotoIds.length > 0) {
+      await prisma.medicalPhoto
+        .deleteMany({ where: { id: { in: createdPhotoIds } } })
+        .catch(() => undefined)
+    }
+    for (const fileId of uploadedDriveFileIds) {
+      await deletePhotoFromDrive(fileId, adminUsername)
+    }
+    throw err
   }
 }
 
@@ -159,73 +308,106 @@ export async function POST(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  const authResult = await verifyAdminToken(req);
+  const authResult = await verifyAdminToken(req)
   if (!authResult.valid) {
-    return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status || 401 });
+    return NextResponse.json(
+      { success: false, error: authResult.error },
+      { status: authResult.status || 401, headers: NO_STORE_HEADERS }
+    )
   }
-  const adminUsername = authResult.username || 'unknown'; 
+  const adminUsername = authResult.username || 'unknown'
 
-  const patientId = parsePositiveIntParam(params.id);
+  const patientId = parsePositiveIntParam(params.id)
   if (!patientId) {
-    return NextResponse.json({ success: false, error: 'Invalid patient ID' }, { status: 400 });
+    return NextResponse.json(
+      { success: false, error: 'Invalid patient ID' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
 
-  let fields, files;
+  let fields: Record<string, string>
+  let files: ParsedUploadedFile[]
   try {
-    const parsed = await parseMultipartForm(req);
-    fields = parsed.fields;
-    files = parsed.files;
+    const parsed = await parseMultipartForm(req)
+    fields = parsed.fields
+    files = parsed.files
   } catch (err) {
     if (err instanceof MultipartPayloadError && err.kind === 'too_large') {
       return NextResponse.json(
-        { success: false, error: 'Ukuran unggahan terlalu besar' },
-        { status: 413 }
-      );
+        { success: false, error: 'Ukuran unggahan melebihi batas (maks. 10MB/foto, total 25MB)' },
+        { status: 413, headers: NO_STORE_HEADERS }
+      )
     }
     if (err instanceof MultipartPayloadError && err.kind === 'too_many_files') {
       return NextResponse.json(
-        { success: false, error: 'Jumlah foto melebihi batas' },
-        { status: 400 }
-      );
+        { success: false, error: `Jumlah foto melebihi batas maksimal (${MAX_FILES} foto)` },
+        { status: 400, headers: NO_STORE_HEADERS }
+      )
     }
     console.error(
       '[EMR Upload] gagal membaca form:',
       err instanceof Error ? err.message : 'unknown error'
-    );
-    return NextResponse.json({ success: false, error: 'Failed to parse form data' }, { status: 400 });
+    )
+    return NextResponse.json(
+      { success: false, error: 'Failed to parse form data' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
 
-  const parsedFields = emrSchema.safeParse(fields);
+  const parsedFields = emrSchema.safeParse(fields)
   if (!parsedFields.success) {
-    return NextResponse.json({ success: false, error: parsedFields.error.errors[0].message }, { status: 400 });
+    return NextResponse.json(
+      { success: false, error: parsedFields.error.errors[0].message },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
-  const validated = parsedFields.data;
+  const validated = parsedFields.data
 
-  const patient = await prisma.patient.findUnique({ where: { id: patientId } });
+  // Validate and re-encode ALL photos BEFORE mutating the database.
+  let preparedPhotos: { originalname: string; buffer: Buffer; mime: 'image/jpeg' }[]
+  try {
+    preparedPhotos = await prepareValidatedPhotos(files)
+  } catch (err) {
+    if (err instanceof MultipartPayloadError && err.kind === 'too_large') {
+      return NextResponse.json(
+        { success: false, error: 'Ukuran foto melebihi 10MB' },
+        { status: 413, headers: NO_STORE_HEADERS }
+      )
+    }
+    if (err instanceof InvalidImageError) {
+      return NextResponse.json(
+        { success: false, error: err.message },
+        { status: 400, headers: NO_STORE_HEADERS }
+      )
+    }
+    return NextResponse.json(
+      { success: false, error: 'Foto tidak valid' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
+  }
+
+  const patient = await prisma.patient.findUnique({ where: { id: patientId } })
   if (!patient) {
-    return NextResponse.json({ success: false, error: 'Patient not found' }, { status: 404 });
+    return NextResponse.json(
+      { success: false, error: 'Patient not found' },
+      { status: 404, headers: NO_STORE_HEADERS }
+    )
   }
 
   const queue = await prisma.queue.findFirst({
     where: { id: validated.queueId, patientId },
-  });
+  })
   if (!queue) {
-    return NextResponse.json({ success: false, error: 'Queue not found for this patient' }, { status: 400 });
-  }
-
-  for (const file of files) {
-    if (file.buffer.length > MAX_FILE_BYTES) {
-      return NextResponse.json(
-        { success: false, error: 'Ukuran foto melebihi 50MB' },
-        { status: 413 }
-      );
-    }
+    return NextResponse.json(
+      { success: false, error: 'Queue not found for this patient' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
 
   let visit = await prisma.medicalVisit.findUnique({
     where: { queueId: validated.queueId },
-  });
-  const isUpdate = Boolean(visit);
+  })
+  const isUpdate = Boolean(visit)
 
   if (visit) {
     visit = await prisma.medicalVisit.update({
@@ -240,7 +422,7 @@ export async function POST(
         followUpDate: validated.followUpDate,
         followUpTime: validated.followUpTime,
       },
-    });
+    })
   } else {
     visit = await prisma.medicalVisit.create({
       data: {
@@ -255,7 +437,7 @@ export async function POST(
         followUpDate: validated.followUpDate,
         followUpTime: validated.followUpTime,
       },
-    });
+    })
   }
 
   await addAuditLog(
@@ -264,74 +446,73 @@ export async function POST(
     'medical_visit',
     visit.id.toString(),
     { patientId, queueId: validated.queueId, diagnosa: validated.diagnosa, tindakan: validated.tindakan },
-    req.headers.get('x-forwarded-for') || 'unknown'
-  );
+    getClientIp(req)
+  )
 
-  const uploadedPhotos = [];
-  for (const file of files) {
-    try {
-      const compressed = await compressImage(file.buffer);
-      const fileExt = compressed.mime === 'image/png' ? 'png' : 'jpg';
-      const fileName = `${randomUUID()}.${fileExt}`;
-      const folderId = await getOrCreateEmrFolderWithAdmin(patientId, visit.id, adminUsername);
-      const { fileId, webViewLink } = await uploadFileToDriveWithAdmin(
-        compressed.buffer,
-        fileName,
-        compressed.mime,
-        folderId,
-        adminUsername
-      );
-      const photo = await prisma.medicalPhoto.create({
-        data: {
-          visitId: visit.id,
-          fileId: fileId,
-          fileUrl: webViewLink,
-          fileName: file.originalname,
-        },
-      });
-      uploadedPhotos.push(photo);
-    } catch (err) {
-      console.error(
-        '[EMR Upload] gagal mengunggah foto:',
-        err instanceof Error ? err.message : 'unknown error'
-      );
-      return NextResponse.json(
-        { success: false, error: 'Foto gagal diunggah. Silakan coba lagi.' },
-        { status: 502 }
-      );
-    }
+  try {
+    const uploadedPhotos = await uploadPreparedPhotosWithRollback(
+      preparedPhotos,
+      patientId,
+      visit.id,
+      adminUsername
+    )
+
+    return NextResponse.json(
+      {
+        success: true,
+        visit_id: visit.id,
+        uploaded_photos_count: uploadedPhotos.length,
+      },
+      { status: 201, headers: NO_STORE_HEADERS }
+    )
+  } catch (err) {
+    console.error(
+      '[EMR Upload] gagal mengunggah foto:',
+      err instanceof Error ? err.message : 'unknown error'
+    )
+    return NextResponse.json(
+      {
+        success: false,
+        visit_id: visit.id,
+        error: 'Rekam medis tersimpan, namun unggah foto ke Google Drive gagal. Silakan unggah ulang foto.',
+      },
+      { status: 502, headers: NO_STORE_HEADERS }
+    )
   }
-
-  return NextResponse.json({
-    success: true,
-    visit_id: visit.id,
-    uploaded_photos_count: uploadedPhotos.length,
-  }, { status: 201 });
 }
 
 export async function GET(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  const authResult = await verifyAdminToken(req);
+  const authResult = await verifyAdminToken(req)
   if (!authResult.valid) {
-    return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status || 401 });
+    return NextResponse.json(
+      { success: false, error: authResult.error },
+      { status: authResult.status || 401, headers: NO_STORE_HEADERS }
+    )
   }
 
-  const patientId = parsePositiveIntParam(params.id);
+  const patientId = parsePositiveIntParam(params.id)
   if (!patientId) {
-    return NextResponse.json({ success: false, error: 'Invalid patient ID' }, { status: 400 });
+    return NextResponse.json(
+      { success: false, error: 'Invalid patient ID' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
 
-  const url = new URL(req.url);
-  const visitIdParam = url.searchParams.get('visitId');
+  const url = new URL(req.url)
+  const visitIdParam = url.searchParams.get('visitId')
 
   try {
-    let visits;
+    let visits
     if (visitIdParam) {
-      const visitId = parsePositiveIntParam(visitIdParam);
+      const visitId = parsePositiveIntParam(visitIdParam)
       if (!visitId) {
-        return NextResponse.json({ success: false, error: 'Invalid visitId' }, { status: 400 });
+        return NextResponse.json(
+          { success: false, error: 'Invalid visitId' },
+          { status: 400, headers: NO_STORE_HEADERS }
+        )
       }
       visits = await prisma.medicalVisit.findMany({
         where: { id: visitId, patientId },
@@ -339,7 +520,7 @@ export async function GET(
           photos: { orderBy: { uploadedAt: 'asc' } },
           queue: { select: { queueNumber: true, date: true } },
         },
-      });
+      })
     } else {
       visits = await prisma.medicalVisit.findMany({
         where: { patientId },
@@ -348,10 +529,10 @@ export async function GET(
           queue: { select: { queueNumber: true, date: true } },
         },
         orderBy: { createdAt: 'desc' },
-      });
+      })
     }
 
-    const formattedVisits = visits.map((visit: any) => ({
+    const formattedVisits = visits.map((visit) => ({
       id: visit.id,
       queueId: visit.queueId,
       queueNumber: visit.queue?.queueNumber ?? null,
@@ -366,29 +547,29 @@ export async function GET(
       followUpTime: visit.followUpTime,
       createdAt: visit.createdAt,
       updatedAt: visit.updatedAt,
-      photos: visit.photos.map((photo: any) => ({
+      photos: visit.photos.map((photo) => ({
         id: photo.id,
         fileId: photo.fileId,
         fileName: photo.fileName,
         uploadedAt: photo.uploadedAt,
-        // FIX: URL proxy untuk ditampilkan di frontend
-        url: `/api/drive/image/${photo.fileId}`,
+        // Guard against null fileId (e.g. demo/seed assets) so URL never becomes /api/drive/image/null.
+        url: photo.fileId ? `/api/drive/image/${photo.fileId}` : photo.fileUrl,
       })),
-    }));
+    }))
 
     return NextResponse.json(
       { success: true, data: formattedVisits },
-      { headers: { 'Cache-Control': 'no-store' } }
-    );
+      { headers: NO_STORE_HEADERS }
+    )
   } catch (error) {
     console.error(
       '[GET /api/patient/:id/emr] gagal memuat rekam medis:',
       error instanceof Error ? error.message : 'unknown error'
-    );
+    )
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
-      { status: 500 }
-    );
+      { status: 500, headers: NO_STORE_HEADERS }
+    )
   }
 }
 
@@ -402,107 +583,142 @@ const updateEmrSchema = emrSchema.extend({
       (value) => !value || value.split(',').every((id) => /^\d{1,10}$/.test(id.trim())),
       'ID foto tidak valid'
     ),
-});
-
-// Ubah fungsi deletePhotoFromDrive menggunakan deleteFileFromDriveWithAdmin
-async function deletePhotoFromDrive(fileId: string, adminUsername: string) {
-  if (!fileId) return;
-  try {
-    await deleteFileFromDriveWithAdmin(fileId, adminUsername);
-  } catch (err) {
-    console.error(
-      '[EMR Upload] gagal menghapus foto dari Drive:',
-      err instanceof Error ? err.message : 'unknown error'
-    );
-  }
-}
+})
 
 export async function PUT(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  const authResult = await verifyAdminToken(req);
+  const authResult = await verifyAdminToken(req)
   if (!authResult.valid) {
-    return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status || 401 });
+    return NextResponse.json(
+      { success: false, error: authResult.error },
+      { status: authResult.status || 401, headers: NO_STORE_HEADERS }
+    )
   }
-  const adminUsername = authResult.username || 'unknown'; 
+  const adminUsername = authResult.username || 'unknown'
 
-  const patientId = parsePositiveIntParam(params.id);
+  const patientId = parsePositiveIntParam(params.id)
   if (!patientId) {
-    return NextResponse.json({ success: false, error: 'Invalid patient ID' }, { status: 400 });
+    return NextResponse.json(
+      { success: false, error: 'Invalid patient ID' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
 
-  const url = new URL(req.url);
-  const visitIdParam = url.searchParams.get('visitId');
+  const url = new URL(req.url)
+  const visitIdParam = url.searchParams.get('visitId')
   if (!visitIdParam) {
-    return NextResponse.json({ success: false, error: 'Missing visitId query parameter' }, { status: 400 });
+    return NextResponse.json(
+      { success: false, error: 'Missing visitId query parameter' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
-  const visitId = parsePositiveIntParam(visitIdParam);
+  const visitId = parsePositiveIntParam(visitIdParam)
   if (!visitId) {
-    return NextResponse.json({ success: false, error: 'Invalid visitId' }, { status: 400 });
+    return NextResponse.json(
+      { success: false, error: 'Invalid visitId' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
 
-  let fields, files;
+  let fields: Record<string, string>
+  let files: ParsedUploadedFile[]
   try {
-    const parsed = await parseMultipartForm(req);
-    fields = parsed.fields;
-    files = parsed.files;
+    const parsed = await parseMultipartForm(req)
+    fields = parsed.fields
+    files = parsed.files
   } catch (err) {
     if (err instanceof MultipartPayloadError && err.kind === 'too_large') {
       return NextResponse.json(
-        { success: false, error: 'Ukuran unggahan terlalu besar' },
-        { status: 413 }
-      );
+        { success: false, error: 'Ukuran unggahan melebihi batas (maks. 10MB/foto, total 25MB)' },
+        { status: 413, headers: NO_STORE_HEADERS }
+      )
     }
     if (err instanceof MultipartPayloadError && err.kind === 'too_many_files') {
       return NextResponse.json(
-        { success: false, error: 'Jumlah foto melebihi batas' },
-        { status: 400 }
-      );
+        { success: false, error: `Jumlah foto melebihi batas maksimal (${MAX_FILES} foto)` },
+        { status: 400, headers: NO_STORE_HEADERS }
+      )
     }
     console.error(
       '[EMR Upload] gagal membaca form:',
       err instanceof Error ? err.message : 'unknown error'
-    );
-    return NextResponse.json({ success: false, error: 'Failed to parse form data' }, { status: 400 });
+    )
+    return NextResponse.json(
+      { success: false, error: 'Failed to parse form data' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
 
-  const parsedFields = updateEmrSchema.safeParse(fields);
+  const parsedFields = updateEmrSchema.safeParse(fields)
   if (!parsedFields.success) {
-    return NextResponse.json({ success: false, error: parsedFields.error.errors[0].message }, { status: 400 });
+    return NextResponse.json(
+      { success: false, error: parsedFields.error.errors[0].message },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
-  const validated = parsedFields.data;
+  const validated = parsedFields.data
+
+  let preparedPhotos: { originalname: string; buffer: Buffer; mime: 'image/jpeg' }[]
+  try {
+    preparedPhotos = await prepareValidatedPhotos(files)
+  } catch (err) {
+    if (err instanceof MultipartPayloadError && err.kind === 'too_large') {
+      return NextResponse.json(
+        { success: false, error: 'Ukuran foto melebihi 10MB' },
+        { status: 413, headers: NO_STORE_HEADERS }
+      )
+    }
+    if (err instanceof InvalidImageError) {
+      return NextResponse.json(
+        { success: false, error: err.message },
+        { status: 400, headers: NO_STORE_HEADERS }
+      )
+    }
+    return NextResponse.json(
+      { success: false, error: 'Foto tidak valid' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
+  }
 
   const existingVisit = await prisma.medicalVisit.findFirst({
     where: { id: visitId, patientId },
     include: { photos: true },
-  });
+  })
   if (!existingVisit) {
-    return NextResponse.json({ success: false, error: 'Visit not found or not owned by patient' }, { status: 404 });
+    return NextResponse.json(
+      { success: false, error: 'Visit not found or not owned by patient' },
+      { status: 404, headers: NO_STORE_HEADERS }
+    )
   }
 
   const queue = await prisma.queue.findFirst({
     where: { id: validated.queueId, patientId },
-  });
+  })
   if (!queue) {
-    return NextResponse.json({ success: false, error: 'Queue not found for this patient' }, { status: 400 });
+    return NextResponse.json(
+      { success: false, error: 'Queue not found for this patient' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
 
   if (validated.queueId !== existingVisit.queueId) {
     const queueAlreadyUsed = await prisma.medicalVisit.findUnique({
       where: { queueId: validated.queueId },
-    });
+    })
     if (queueAlreadyUsed) {
       return NextResponse.json(
         { success: false, error: 'Referensi antrean sudah dipakai oleh rekam medis lain' },
-        { status: 409 }
-      );
+        { status: 409, headers: NO_STORE_HEADERS }
+      )
     }
   }
 
   const updatedVisit = await prisma.medicalVisit.update({
     where: { id: visitId },
     data: {
+      queueId: validated.queueId,
       keluhanUtama: validated.keluhanUtama,
       diagnosa: validated.diagnosa,
       tindakan: validated.tindakan,
@@ -512,7 +728,7 @@ export async function PUT(
       followUpDate: validated.followUpDate,
       followUpTime: validated.followUpTime,
     },
-  });
+  })
 
   await addAuditLog(
     adminUsername,
@@ -520,64 +736,55 @@ export async function PUT(
     'medical_visit',
     visitId.toString(),
     { changes: validated, deletedPhotos: validated.deletePhotoIds },
-    req.headers.get('x-forwarded-for') || 'unknown'
-  );
+    getClientIp(req)
+  )
 
   if (validated.deletePhotoIds) {
     const idsToDelete = validated.deletePhotoIds
       .split(',')
       .map((id: string) => parsePositiveIntParam(id.trim()))
-      .filter((id): id is number => id !== null);
+      .filter((id): id is number => id !== null)
     for (const id of idsToDelete) {
-      const photo = existingVisit.photos.find((p: any) => p.id === id);
-      if (photo && photo.fileId) {
-        await deletePhotoFromDrive(photo.fileId, adminUsername);
-        await prisma.medicalPhoto.delete({ where: { id: photo.id } });
+      const photo = existingVisit.photos.find((p) => p.id === id)
+      if (photo) {
+        if (photo.fileId) {
+          await deletePhotoFromDrive(photo.fileId, adminUsername)
+        }
+        await prisma.medicalPhoto.delete({ where: { id: photo.id } })
       }
     }
   }
 
-  const uploadedPhotos = [];
-  for (const file of files) {
-    try {
-      const compressed = await compressImage(file.buffer);
-      const fileExt = compressed.mime === 'image/png' ? 'png' : 'jpg';
-      const fileName = `${randomUUID()}.${fileExt}`;
-      const folderId = await getOrCreateEmrFolderWithAdmin(patientId, updatedVisit.id, adminUsername);
-      const { fileId, webViewLink } = await uploadFileToDriveWithAdmin(
-        compressed.buffer,
-        fileName,
-        compressed.mime,
-        folderId,
-        adminUsername
-      );
-      const photo = await prisma.medicalPhoto.create({
-        data: {
-          visitId: updatedVisit.id,
-          fileId: fileId,
-          fileUrl: webViewLink,
-          fileName: file.originalname,
-        },
-      });
-      uploadedPhotos.push(photo);
-    } catch (err) {
-      console.error(
-        '[EMR Upload] gagal mengunggah foto:',
-        err instanceof Error ? err.message : 'unknown error'
-      );
-      return NextResponse.json(
-        { success: false, error: 'Foto gagal diunggah. Silakan coba lagi.' },
-        { status: 502 }
-      );
-    }
+  try {
+    await uploadPreparedPhotosWithRollback(
+      preparedPhotos,
+      patientId,
+      updatedVisit.id,
+      adminUsername
+    )
+  } catch (err) {
+    console.error(
+      '[EMR Upload] gagal mengunggah foto:',
+      err instanceof Error ? err.message : 'unknown error'
+    )
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'Rekam medis diperbarui, namun unggah foto baru ke Google Drive gagal. Silakan coba lagi.',
+      },
+      { status: 502, headers: NO_STORE_HEADERS }
+    )
   }
 
-  return NextResponse.json({
-    success: true,
-    message: 'EMR berhasil diupdate',
-    data: {
-      id: updatedVisit.id,
-      updatedAt: updatedVisit.updatedAt,
+  return NextResponse.json(
+    {
+      success: true,
+      message: 'EMR berhasil diupdate',
+      data: {
+        id: updatedVisit.id,
+        updatedAt: updatedVisit.updatedAt,
+      },
     },
-  });
+    { headers: NO_STORE_HEADERS }
+  )
 }

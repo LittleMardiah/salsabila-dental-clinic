@@ -2,10 +2,15 @@
  * Kontrak autentikasi admin dua lapis.
  *
  * Token admin hanya boleh dianggap valid jika diterbitkan setelah Layer 1
- * (vault) dan Layer 2 (kredensial) sama-sama berhasil diverifikasi.
+ * (vault) dan Layer 2 (kredensial) sama-sama berhasil diverifikasi, serta
+ * membawa `sessionVersion` yang cocok dengan versi aktif di database.
  */
 
 export const ADMIN_AUTH_LEVEL = 2
+
+/** Shortened from 24h to 8h (one clinic shift) to reduce exposure window. */
+export const ADMIN_SESSION_MAX_AGE = 60 * 60 * 8 // 8 hours
+export const ADMIN_SESSION_EXPIRES_IN = '8h'
 
 export const DEFAULT_ADMIN_USERNAME = 'admin'
 
@@ -23,6 +28,7 @@ export type AdminTokenPayload = {
   username: string
   role: 'admin'
   authLevel: typeof ADMIN_AUTH_LEVEL
+  sessionVersion: number
   iat?: number
   exp?: number
 }
@@ -41,7 +47,10 @@ export function isAdminTokenPayload(value: unknown): value is AdminTokenPayload 
     payload.role === 'admin' &&
     payload.authLevel === ADMIN_AUTH_LEVEL &&
     typeof payload.username === 'string' &&
-    payload.username.length > 0
+    payload.username.length > 0 &&
+    typeof payload.sessionVersion === 'number' &&
+    Number.isInteger(payload.sessionVersion) &&
+    payload.sessionVersion >= 0
   )
 }
 

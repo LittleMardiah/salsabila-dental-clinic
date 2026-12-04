@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { verifyAdminToken } from '@/lib/middleware/auth'
 import { clinicDayRangeFromInput } from '@/lib/clinic-date'
 import { dateOnlyInputSchema } from '@/lib/validation'
+import { toAdminReceiptProxyUrl } from '@/lib/finance-receipt-storage'
 
 const transactionQuerySchema = z
   .object({
@@ -102,11 +103,19 @@ export async function GET(request: Request) {
       prisma.transaction.count({ where }),
     ])
 
-    return NextResponse.json({
-      success: true,
-      data: transactions,
-      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
-    })
+    const sanitizedTransactions = transactions.map((tx) => ({
+      ...tx,
+      receiptUrl: toAdminReceiptProxyUrl(tx.id, tx.receiptUrl),
+    }))
+
+    return NextResponse.json(
+      {
+        success: true,
+        data: sanitizedTransactions,
+        pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      },
+      { headers: { 'Cache-Control': 'no-store' } }
+    )
   } catch (error) {
     console.error(
       '[GET /api/finance/transactions] gagal memuat transaksi:',

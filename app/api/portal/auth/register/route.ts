@@ -1,6 +1,8 @@
 export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs'
 
 import { NextResponse } from 'next/server'
+import { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { hashPassword } from '@/lib/ServerAuth'
@@ -21,6 +23,8 @@ import {
   tooManyRequests,
 } from '@/lib/rate-limit'
 import { emailInputSchema, phoneInputSchema } from '@/lib/validation'
+
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 
 const registerSchema = z
   .object({
@@ -50,7 +54,7 @@ export async function POST(request: Request) {
   if (!isPortalAuthConfigured()) {
     return NextResponse.json(
       { success: false, error: 'Layanan autentikasi belum siap. Hubungi Admin klinik.' },
-      { status: 503, headers: { 'Cache-Control': 'no-store' } }
+      { status: 503, headers: NO_STORE_HEADERS }
     )
   }
 
@@ -61,14 +65,17 @@ export async function POST(request: Request) {
   try {
     body = await request.json()
   } catch {
-    return NextResponse.json({ success: false, error: 'Format permintaan tidak valid' }, { status: 400 })
+    return NextResponse.json(
+      { success: false, error: 'Format permintaan tidak valid' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
 
   const parsed = registerSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json(
       { success: false, error: parsed.error.errors[0]?.message || 'Data pendaftaran tidak valid' },
-      { status: 400 }
+      { status: 400, headers: NO_STORE_HEADERS }
     )
   }
 
@@ -79,7 +86,7 @@ export async function POST(request: Request) {
         error:
           'Kata sandi belum cukup kuat. Gunakan minimal 8 karakter dengan huruf besar, huruf kecil, dan angka.',
       },
-      { status: 400 }
+      { status: 400, headers: NO_STORE_HEADERS }
     )
   }
 
@@ -94,86 +101,120 @@ export async function POST(request: Request) {
   )
   if (!emailLimit.allowed) return tooManyRequests(emailLimit)
 
-  const existingAccount = await prisma.patientAccount.findUnique({ where: { email } })
-  if (existingAccount) {
-    return NextResponse.json(
-      { success: false, error: 'Email ini sudah terdaftar. Silakan masuk atau gunakan lupa kata sandi.' },
-      { status: 409 }
-    )
-  }
+  const passwordHash = await hashPassword(parsed.data.password)
 
-  const existingPatient = await prisma.patient.findFirst({
-    where: { email: { equals: email, mode: 'insensitive' } },
-    include: { account: true },
-    orderBy: { createdAt: 'asc' },
-  })
+  try {
+    // Wrap patient link/creation and account creation in a single transaction so
+    // concurrent registrations never leave orphan Patient rows on conflict.
+    const txResult = await prisma.$transaction(async (tx) => {
+      const existingAccount = await tx.patientAccount.findUnique({
+        where: { email },
+        select: { id: true },
+      })
+      if (existingAccount) {
+        return {
+          kind: 'conflict' as const,
+          error: 'Email ini sudah terdaftar. Silakan masuk atau gunakan lupa kata sandi.',
+        }
+      }
 
-  if (existingPatient?.account) {
-    return NextResponse.json(
-      { success: false, error: 'Data pasien dengan email ini sudah memiliki akun portal.' },
-      { status: 409 }
-    )
-  }
+      const existingPatient = await tx.patient.findFirst({
+        where: { email: { equals: email, mode: 'insensitive' } },
+        include: { account: { select: { id: true } } },
+        orderBy: { createdAt: 'asc' },
+      })
 
-  // Existing clinical record (registered at the desk): only link when the
-  // WhatsApp number matches, so email alone cannot claim someone else's EMR.
-  let patientId: number
-  let noRm: string
-  if (existingPatient) {
-    if (!existingPatient.phone || normalizePhone(existingPatient.phone) !== phone) {
+      if (existingPatient?.account) {
+        return {
+          kind: 'conflict' as const,
+          error: 'Data pasien dengan email ini sudah memiliki akun portal.',
+        }
+      }
+
+      let patientId: number
+      let noRm: string
+
+      if (existingPatient) {
+        // Canonical phone comparison (`08...` matches `+628...` / `628...` / `08...`).
+        if (!existingPatient.phone || normalizePhone(existingPatient.phone) !== phone) {
+          return {
+            kind: 'conflict' as const,
+            error:
+              'Email ini sudah tercatat sebagai pasien klinik. Gunakan nomor WhatsApp yang terdaftar atau hubungi resepsionis untuk bantuan.',
+          }
+        }
+        noRm = existingPatient.noRm || (await generateNoRm(tx))
+        await tx.patient.update({
+          where: { id: existingPatient.id },
+          data: {
+            name,
+            phone,
+            email,
+            dateOfBirth,
+            allergies: parsed.data.allergies || null,
+            noRm,
+          },
+        })
+        patientId = existingPatient.id
+      } else {
+        noRm = await generateNoRm(tx)
+        const patient = await tx.patient.create({
+          data: {
+            name,
+            email,
+            phone,
+            dateOfBirth,
+            allergies: parsed.data.allergies || null,
+            noRm,
+          },
+          select: { id: true },
+        })
+        patientId = patient.id
+      }
+
+      const account = await tx.patientAccount.create({
+        data: { patientId, email, passwordHash, lastLoginAt: new Date() },
+        select: { id: true, sessionVersion: true },
+      })
+
+      return { kind: 'created' as const, account, patientId, noRm }
+    })
+
+    if (txResult.kind === 'conflict') {
       return NextResponse.json(
-        {
-          success: false,
-          error:
-            'Email ini sudah tercatat sebagai pasien klinik. Gunakan nomor WhatsApp yang terdaftar atau hubungi resepsionis untuk bantuan.',
-        },
-        { status: 409 }
+        { success: false, error: txResult.error },
+        { status: 409, headers: NO_STORE_HEADERS }
       )
     }
-    noRm = existingPatient.noRm || (await generateNoRm())
-    await prisma.patient.update({
-      where: { id: existingPatient.id },
-      data: {
-        name,
-        phone,
-        dateOfBirth,
-        allergies: parsed.data.allergies || null,
-        noRm,
+
+    const response = NextResponse.json(
+      {
+        success: true,
+        message: 'Akun pasien berhasil dibuat.',
+        patient: { id: txResult.patientId, name, email, noRm: txResult.noRm },
       },
-    })
-    patientId = existingPatient.id
-  } else {
-    noRm = await generateNoRm()
-    const patient = await prisma.patient.create({
-      data: {
-        name,
-        email,
-        phone,
-        dateOfBirth,
-        allergies: parsed.data.allergies || null,
-        noRm,
-      },
-    })
-    patientId = patient.id
+      { status: 201, headers: NO_STORE_HEADERS }
+    )
+    response.cookies.set(
+      PATIENT_SESSION_COOKIE,
+      signPatientSession(txResult.account.id, txResult.patientId, txResult.account.sessionVersion),
+      patientCookieOptions()
+    )
+    return response
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return NextResponse.json(
+        { success: false, error: 'Email ini sudah terdaftar. Silakan masuk atau gunakan lupa kata sandi.' },
+        { status: 409, headers: NO_STORE_HEADERS }
+      )
+    }
+    console.error(
+      '[POST /api/portal/auth/register] gagal mendaftar:',
+      error instanceof Error ? error.message : 'unknown error'
+    )
+    return NextResponse.json(
+      { success: false, error: 'Pendaftaran belum dapat diproses. Silakan coba lagi.' },
+      { status: 500, headers: NO_STORE_HEADERS }
+    )
   }
-
-  const passwordHash = await hashPassword(parsed.data.password)
-  const account = await prisma.patientAccount.create({
-    data: { patientId, email, passwordHash, lastLoginAt: new Date() },
-  })
-
-  const response = NextResponse.json(
-    {
-      success: true,
-      message: 'Akun pasien berhasil dibuat.',
-      patient: { id: patientId, name, email, noRm },
-    },
-    { status: 201 }
-  )
-  response.cookies.set(
-    PATIENT_SESSION_COOKIE,
-    signPatientSession(account.id, patientId, account.sessionVersion),
-    patientCookieOptions()
-  )
-  return response
 }

@@ -5,6 +5,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { verifyAdminToken } from '@/lib/middleware/auth'
 import { parsePositiveIntParam } from '@/lib/validation'
+import { toAdminReceiptProxyUrl } from '@/lib/finance-receipt-storage'
 
 /**
  * @openapi
@@ -66,7 +67,16 @@ export async function GET(
       return NextResponse.json({ error: 'Transaction not found' }, { status: 404 })
     }
 
-    return NextResponse.json({ success: true, transaction })
+    return NextResponse.json(
+      {
+        success: true,
+        transaction: {
+          ...transaction,
+          receiptUrl: toAdminReceiptProxyUrl(transaction.id, transaction.receiptUrl),
+        },
+      },
+      { headers: { 'Cache-Control': 'no-store' } }
+    )
   } catch (error) {
     console.error(
       '[GET /api/finance/transactions/:id] gagal memuat transaksi:',

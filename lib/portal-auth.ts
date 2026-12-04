@@ -212,7 +212,13 @@ export function hashResetToken(token: string): string {
 }
 
 export function normalizePhone(value: string | null | undefined): string {
-  return (value || '').replace(/\D/g, '')
+  const digits = (value || '').replace(/\D/g, '')
+  if (!digits) return ''
+  // Canonical Indonesian phone representation (`08...`) shared across Admin and Portal.
+  if (digits.startsWith('62') && digits.length >= 10) {
+    return `0${digits.slice(2)}`
+  }
+  return digits
 }
 
 export function normalizeEmail(value: string): string {

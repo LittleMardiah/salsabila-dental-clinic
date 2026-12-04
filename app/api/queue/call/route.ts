@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs'
 
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
@@ -7,6 +8,10 @@ import { verifyAdminToken } from '@/lib/ServerAuth'
 import { sendNotification } from '@/lib/services/WebpushService'
 import { addAuditLog } from '@/lib/services/audit.service'
 import { clinicDateOnly } from '@/lib/clinic-date'
+import { getClientIp } from '@/lib/rate-limit'
+
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
+const MAX_CLAIM_RETRIES = 3
 
 const callQueueSchema = z
   .object({
@@ -14,105 +19,140 @@ const callQueueSchema = z
   })
   .strict()
 
-/**
- * @openapi
- * /api/queue/call:
- *   post:
- *     summary: Memanggil antrian berikutnya (mengubah status menjadi CALLED)
- *     tags: [Queue]
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: Antrian berhasil dipanggil
- *       400:
- *         description: Tidak ada antrian menunggu
- *       401:
- *         description: Token admin tidak valid
- *       500:
- *         description: Gagal update database
- */
-
 export async function POST(request: Request) {
   const authResult = await verifyAdminToken(request)
   if (!authResult.valid) {
-    console.error('[CALL] Admin token invalid:', authResult.error)
     return NextResponse.json(
       { success: false, error: authResult.error },
-      { status: authResult.status || 401 }
+      { status: authResult.status || 401, headers: NO_STORE_HEADERS }
     )
   }
-  const adminUsername = authResult.username || 'unknown' 
-
-  console.log(`[CALL] Admin ${adminUsername} calling next queue`)
-
+  const adminUsername = authResult.username || 'unknown'
   const today = clinicDateOnly()
 
   let requestedQueueId: number | null = null
-  try {
-    const body = await request.json()
+  const rawBody = await request.text()
+  if (rawBody.trim().length > 0) {
+    let body: unknown
+    try {
+      body = JSON.parse(rawBody)
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'Invalid JSON' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      )
+    }
     const parsed = callQueueSchema.safeParse(body)
     if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: 'queueId tidak valid' },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       )
     }
     requestedQueueId = parsed.data.queueId
-  } catch {
-    // No body: call the next waiting queue (legacy behaviour).
   }
 
-  const nextQueue = await prisma.queue.findFirst({
-    where: requestedQueueId
-      ? { date: today, status: 'WAITING', id: requestedQueueId }
-      : { date: today, status: 'WAITING' },
-    orderBy: { queueNumber: 'asc' },
-    include: { patient: true, webPushSubscription: true },
-  })
-
-  if (!nextQueue) {
-    return NextResponse.json({ success: false, error: 'No waiting queue available' }, { status: 400 })
-  }
-
-  let notificationSent = false
   try {
-    await prisma.queue.update({
-      where: { id: nextQueue.id },
-      data: { status: 'CALLED', calledAt: new Date() },
-    })
+    let claimedQueue: {
+      id: number
+      queueNumber: number
+      patient: { name: string }
+      webPushSubscription: { id: number } | null
+    } | null = null
 
-    if (nextQueue.webPushSubscription) {
-      try {
-        notificationSent = await sendNotification(nextQueue.id, nextQueue.patient.name, nextQueue.queueNumber)
-      } catch (pushError) {
-        console.error('Web push failed:', pushError)
-        notificationSent = false
+    for (let attempt = 0; attempt < MAX_CLAIM_RETRIES; attempt += 1) {
+      const candidate = await prisma.queue.findFirst({
+        where: requestedQueueId
+          ? { date: today, status: 'WAITING', id: requestedQueueId }
+          : { date: today, status: 'WAITING' },
+        orderBy: { queueNumber: 'asc' },
+        select: {
+          id: true,
+          queueNumber: true,
+          patient: { select: { name: true } },
+          webPushSubscription: { select: { id: true } },
+        },
+      })
+
+      if (!candidate) {
+        return NextResponse.json(
+          { success: false, error: 'No waiting queue available' },
+          { status: 400, headers: NO_STORE_HEADERS }
+        )
       }
-    } else {
-      console.log(`No web push subscription for queue ${nextQueue.id}`)
+
+      // Atomic conditional transition: WAITING -> CALLED prevents duplicate
+      // calls, duplicate WebPush notifications, and duplicate audit logs.
+      const claimed = await prisma.queue.updateMany({
+        where: { id: candidate.id, status: 'WAITING' },
+        data: { status: 'CALLED', calledAt: new Date() },
+      })
+
+      if (claimed.count === 1) {
+        claimedQueue = candidate
+        break
+      }
+
+      if (requestedQueueId) {
+        return NextResponse.json(
+          { success: false, error: 'Antrean sudah dipanggil oleh operator lain' },
+          { status: 409, headers: NO_STORE_HEADERS }
+        )
+      }
+    }
+
+    if (!claimedQueue) {
+      return NextResponse.json(
+        { success: false, error: 'Antrean sedang diproses. Silakan coba lagi.' },
+        { status: 409, headers: NO_STORE_HEADERS }
+      )
+    }
+
+    let notificationSent = false
+    if (claimedQueue.webPushSubscription) {
+      try {
+        notificationSent = await sendNotification(
+          claimedQueue.id,
+          claimedQueue.patient.name,
+          claimedQueue.queueNumber
+        )
+      } catch (pushError) {
+        console.error(
+          '[POST /api/queue/call] Web push failed:',
+          pushError instanceof Error ? pushError.message : 'unknown error'
+        )
+      }
     }
 
     await addAuditLog(
       adminUsername,
       'CALL_QUEUE',
       'queue',
-      nextQueue.id.toString(),
-      { queueNumber: nextQueue.queueNumber, patientName: nextQueue.patient.name },
-      request.headers.get('x-forwarded-for') || 'unknown'
+      claimedQueue.id.toString(),
+      { queueNumber: claimedQueue.queueNumber, patientName: claimedQueue.patient.name },
+      getClientIp(request)
     )
 
-    return NextResponse.json({
-      success: true,
-      called_queue: {
-        id: nextQueue.id,
-        queueNumber: nextQueue.queueNumber,
-        patientName: nextQueue.patient.name,
+    return NextResponse.json(
+      {
+        success: true,
+        called_queue: {
+          id: claimedQueue.id,
+          queueNumber: claimedQueue.queueNumber,
+          patientName: claimedQueue.patient.name,
+        },
+        notification_sent: notificationSent,
       },
-      notification_sent: notificationSent,
-    })
+      { headers: NO_STORE_HEADERS }
+    )
   } catch (error) {
-    console.error('Error calling queue:', error)
-    return NextResponse.json({ success: false, error: 'Database error' }, { status: 500 })
+    console.error(
+      '[POST /api/queue/call] Error calling queue:',
+      error instanceof Error ? error.message : 'unknown error'
+    )
+    return NextResponse.json(
+      { success: false, error: 'Database error' },
+      { status: 500, headers: NO_STORE_HEADERS }
+    )
   }
 }

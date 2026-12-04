@@ -10,6 +10,7 @@ import {
   verifyOAuthState,
   type OAuthStateReason,
 } from '@/lib/oauth-state'
+import { consumeOAuthStateNonce } from '@/lib/oauth-state-store'
 
 /**
  * @openapi
@@ -47,12 +48,27 @@ export async function GET(request: Request) {
   const done = (reason?: OAuthStateReason) =>
     NextResponse.redirect(
       buildGoogleSettingsUrl(baseUrl, reason ? { reason } : { connected: true }),
-      { status: 302 }
+      { status: 302, headers: { 'Cache-Control': 'no-store' } }
     )
 
   const stateResult = verifyOAuthState(url.searchParams.get('state'))
   if (!stateResult.valid) return done(stateResult.reason)
   const state = stateResult.state
+
+  // Mandatory active admin session binding: a missing or mismatched session
+  // cookie MUST fail closed before exchanging the OAuth authorization code.
+  const cookieSession = getAdminSessionIdFromRequest(request)
+  if (!cookieSession) {
+    return done('unauthorized')
+  }
+  try {
+    const auth = await verifyAdminToken(request)
+    if (!auth.valid || !auth.username || auth.username !== state.admin || cookieSession !== state.session) {
+      return done('state_mismatch')
+    }
+  } catch {
+    return done('server_error')
+  }
 
   const oauthError = url.searchParams.get('error')
   if (oauthError) {
@@ -72,17 +88,10 @@ export async function GET(request: Request) {
   const code = url.searchParams.get('code')
   if (!code) return done('missing_code')
 
-  const cookieSession = getAdminSessionIdFromRequest(request)
-  if (cookieSession) {
-    try {
-      const auth = await verifyAdminToken(request)
-      if (!auth.valid || auth.username !== state.admin || cookieSession !== state.session) {
-        return done('state_mismatch')
-      }
-    } catch {
-      return done('server_error')
-    }
-  }
+  // Enforce single-use state nonce before exchanging code at Google.
+  const nonceResult = await consumeOAuthStateNonce(state.nonce, state.exp)
+  if (nonceResult === 'replayed') return done('invalid_state')
+  if (nonceResult === 'error') return done('server_error')
 
   const redirectUri =
     process.env.GOOGLE_REDIRECT_URI || `${baseUrl.replace(/\/$/, '')}/api/backup/google-callback`
@@ -105,6 +114,7 @@ export async function GET(request: Request) {
         grant_type: 'authorization_code',
         code_verifier: state.verifier,
       }),
+      signal: AbortSignal.timeout(15_000),
     })
     if (!tokenResponse.ok) return done('token_exchange_failed')
     tokens = await tokenResponse.json()

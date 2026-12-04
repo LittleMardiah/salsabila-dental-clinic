@@ -1,39 +1,51 @@
-type RateLimitStore = {
-  [ip: string]: {
-    count: number
-    resetTime: number
-  }
+/**
+ * Legacy synchronous helper retained solely for compatibility; auth routes
+ * now use the PostgreSQL-backed `consumeRateLimit` in `@/lib/rate-limit`.
+ * No top-level `setInterval` is registered so tests and serverless workers
+ * never hang on an open timer handle.
+ */
+type RateLimitEntry = {
+  count: number
+  resetTime: number
 }
 
-const store: RateLimitStore = {}
+const store = new Map<string, RateLimitEntry>()
 const WINDOW_MS = 10 * 60 * 1000 // 10 menit
-const MAX_ATTEMPTS = 5 // 5 attempt
+const MAX_ATTEMPTS = 5
+const MAX_STORE_SIZE = 2_000
 
-export function RateLimit(ip: string): { allowed: boolean; remaining: number; resetAfterSeconds: number } {
+export function RateLimit(ip: string): {
+  allowed: boolean
+  remaining: number
+  resetAfterSeconds: number
+} {
   const now = Date.now()
-  const record = store[ip]
 
+  if (store.size > MAX_STORE_SIZE) {
+    for (const [key, entry] of store) {
+      if (now > entry.resetTime) {
+        store.delete(key)
+      }
+    }
+  }
+
+  const record = store.get(ip)
   if (!record || now > record.resetTime) {
-    store[ip] = {
+    store.set(ip, {
       count: 1,
       resetTime: now + WINDOW_MS,
+    })
+    return {
+      allowed: true,
+      remaining: MAX_ATTEMPTS - 1,
+      resetAfterSeconds: Math.ceil(WINDOW_MS / 1000),
     }
-    return { allowed: true, remaining: MAX_ATTEMPTS - 1, resetAfterSeconds: WINDOW_MS / 1000 }
   }
 
   record.count += 1
   const remaining = Math.max(0, MAX_ATTEMPTS - record.count)
   const allowed = record.count <= MAX_ATTEMPTS
-  const resetAfterSeconds = Math.max(0, Math.ceil((record.resetTime - now) / 1000))
+  const resetAfterSeconds = Math.max(1, Math.ceil((record.resetTime - now) / 1000))
 
   return { allowed, remaining, resetAfterSeconds }
 }
-
-setInterval(() => {
-  const now = Date.now()
-  for (const ip in store) {
-    if (now > store[ip].resetTime) {
-      delete store[ip]
-    }
-  }
-}, 60 * 60 * 1000) // setiap 1 jam

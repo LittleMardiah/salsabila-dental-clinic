@@ -1,21 +1,35 @@
 export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs'
 
 import { NextResponse } from 'next/server'
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
 import { z } from 'zod'
-import { RateLimit } from '@/lib/middleware/RateLimiter'
 import { addAuditLog } from '@/lib/services/audit.service'
 import {
   ADMIN_AUTH_LEVEL,
+  ADMIN_SESSION_EXPIRES_IN,
+  ADMIN_SESSION_MAX_AGE,
   DEFAULT_ADMIN_USERNAME,
   isVaultTokenPayload,
 } from '@/lib/admin-auth'
+import { getOrInitAdminSessionVersion } from '@/lib/admin-session'
+import {
+  consumeRateLimit,
+  getClientIp,
+  hashRateLimitKey,
+  scopedIpRateLimitKey,
+  tooManyRequests,
+} from '@/lib/rate-limit'
 
 // Local-development fallback only. Production must configure
 // ADMIN_PASSWORD_HASH_BASE64 (or ADMIN_PASSWORD_HASH) and fails closed otherwise.
 const DEFAULT_ADMIN_PASSWORD_HASH_BASE64 =
   'JDJiJDEwJFBwenRXS1U1cmhOTDNlRS9yaUZkd3VhQXlCUnNwdVpUSVRNa0ZVb2RITmJwNXVyejVweDc2'
+
+const LOGIN_IP_RULE = { limit: 10, windowSeconds: 10 * 60 }
+const LOGIN_USERNAME_RULE = { limit: 5, windowSeconds: 10 * 60 }
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 
 const loginSchema = z
   .object({
@@ -72,51 +86,16 @@ function resolveAdminUsernames(): string[] {
   return usernames.length > 0 ? usernames : [DEFAULT_ADMIN_USERNAME]
 }
 
-/**
- * @openapi
- * /api/auth/admin/login:
- *   post:
- *     summary: Login admin (lapis 2)
- *     description: Memerlukan cookie vault bertanda tangan dari endpoint verify-code.
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - username
- *               - password
- *             properties:
- *               username:
- *                 type: string
- *                 example: admin
- *               password:
- *                 type: string
- *                 example: "********"
- *     responses:
- *       200:
- *         description: Login berhasil, token admin disimpan di cookie
- *       401:
- *         description: Username atau password salah
- *       403:
- *         description: Kode verifikasi belum diberikan atau sudah expired
- *       429:
- *         description: Terlalu banyak percobaan
- */
 export async function POST(request: Request) {
-  const ip =
-    request.headers.get('x-forwarded-for') ||
-    request.headers.get('remote-addr') ||
-    'unknown'
-  const rateLimit = RateLimit(ip)
-  if (!rateLimit.allowed) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: `Too many attempts. Try again in ${Math.ceil(rateLimit.resetAfterSeconds)} seconds.`,
-      },
-      { status: 429 }
+  const ip = getClientIp(request)
+  const ipLimit = await consumeRateLimit(
+    scopedIpRateLimitKey('admin', 'login', request),
+    LOGIN_IP_RULE
+  )
+  if (!ipLimit.allowed) {
+    return tooManyRequests(
+      ipLimit,
+      `Too many attempts. Try again in ${ipLimit.retryAfterSeconds} seconds.`
     )
   }
 
@@ -125,7 +104,7 @@ export async function POST(request: Request) {
     console.error('JWT_SECRET tidak diset di environment')
     return NextResponse.json(
       { success: false, error: 'Server config error' },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     )
   }
 
@@ -138,7 +117,7 @@ export async function POST(request: Request) {
         error:
           'Verification code required. Please go back and enter the 8-digit code first.',
       },
-      { status: 403 }
+      { status: 403, headers: NO_STORE_HEADERS }
     )
   }
 
@@ -159,31 +138,46 @@ export async function POST(request: Request) {
         error:
           'Verification code required. Please go back and enter the 8-digit code first.',
       },
-      { status: 403 }
+      { status: 403, headers: NO_STORE_HEADERS }
     )
   }
 
-  let body
+  let body: unknown
   try {
     body = await request.json()
   } catch {
-    return NextResponse.json({ success: false, error: 'Invalid JSON' }, { status: 400 })
+    return NextResponse.json(
+      { success: false, error: 'Invalid JSON' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
 
   const parsed = loginSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json(
       { success: false, error: parsed.error.errors[0].message },
-      { status: 400 }
+      { status: 400, headers: NO_STORE_HEADERS }
     )
   }
 
   const { username, password } = parsed.data
 
+  // Per-username throttle stops brute-forcing even when rotating X-Forwarded-For.
+  const userLimit = await consumeRateLimit(
+    `admin:login:user:${hashRateLimitKey(username.toLowerCase())}`,
+    LOGIN_USERNAME_RULE
+  )
+  if (!userLimit.allowed) {
+    return tooManyRequests(
+      userLimit,
+      `Too many attempts. Try again in ${userLimit.retryAfterSeconds} seconds.`
+    )
+  }
+
   if (!resolveAdminUsernames().includes(username)) {
     return NextResponse.json(
       { success: false, error: 'Invalid username or password' },
-      { status: 401 }
+      { status: 401, headers: NO_STORE_HEADERS }
     )
   }
 
@@ -194,7 +188,7 @@ export async function POST(request: Request) {
     console.error('Konfigurasi password admin tidak valid:', error)
     return NextResponse.json(
       { success: false, error: 'Server config error' },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     )
   }
 
@@ -202,29 +196,46 @@ export async function POST(request: Request) {
   if (!isValidPassword) {
     return NextResponse.json(
       { success: false, error: 'Invalid username or password' },
-      { status: 401 }
+      { status: 401, headers: NO_STORE_HEADERS }
     )
   }
 
-  // authLevel 2 menandai bahwa token hanya terbit setelah vault + kredensial
-  // sama-sama lolos. Token lama tanpa klaim ini otomatis ditolak guard.
+  let sessionVersion: number
+  try {
+    sessionVersion = await getOrInitAdminSessionVersion(username)
+  } catch (error) {
+    console.error(
+      '[POST /api/auth/admin/login] gagal membaca versi sesi admin:',
+      error instanceof Error ? error.message : 'unknown error'
+    )
+    return NextResponse.json(
+      { success: false, error: 'Layanan autentikasi sedang sibuk. Silakan coba lagi.' },
+      { status: 503, headers: NO_STORE_HEADERS }
+    )
+  }
+
+  // authLevel 2 + sessionVersion ensures token is only issued after Layer 1 & 2
+  // and can be immediately revoked server-side on logout.
   const token = jwt.sign(
-    { username, role: 'admin', authLevel: ADMIN_AUTH_LEVEL },
+    { username, role: 'admin', authLevel: ADMIN_AUTH_LEVEL, sessionVersion },
     jwtSecret,
-    { expiresIn: '24h', algorithm: 'HS256' }
+    { expiresIn: ADMIN_SESSION_EXPIRES_IN, algorithm: 'HS256' }
   )
 
-  const response = NextResponse.json({
-    success: true,
-    message: 'Login berhasil',
-    redirectTo: '/admin/dashboard',
-  })
+  const response = NextResponse.json(
+    {
+      success: true,
+      message: 'Login berhasil',
+      redirectTo: '/admin/dashboard',
+    },
+    { headers: NO_STORE_HEADERS }
+  )
 
   response.cookies.set('token', token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: 86400,
+    maxAge: ADMIN_SESSION_MAX_AGE,
     path: '/',
   })
 

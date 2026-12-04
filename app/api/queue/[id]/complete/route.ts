@@ -1,90 +1,127 @@
 export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs'
 
 import { NextResponse } from 'next/server'
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { verifyAdminToken } from '@/lib/ServerAuth'
 import { addAuditLog } from '@/lib/services/audit.service'
 import { parsePositiveIntParam } from '@/lib/validation'
+import { getClientIp } from '@/lib/rate-limit'
 
-/**
- * @openapi
- * /api/queue/{id}/complete:
- *   patch:
- *     summary: Menyelesaikan antrian (mark as COMPLETED) dan membuat transaksi pending
- *     tags: [Queue]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: integer
- *         description: ID antrian
- *     responses:
- *       200:
- *         description: Antrian selesai, transaksi dibuat
- *       400:
- *         description: Input tidak valid atau antrian tidak dalam status CALLED
- *       401:
- *         description: Tidak terautentikasi
- *       404:
- *         description: Antrian tidak ditemukan
- */
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 
 export async function PATCH(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: { id: string } }
 ) {
   const authResult = await verifyAdminToken(request)
   if (!authResult.valid) {
     return NextResponse.json(
       { success: false, error: authResult.error },
-      { status: authResult.status || 401 }
+      { status: authResult.status || 401, headers: NO_STORE_HEADERS }
     )
   }
-  const adminUsername = authResult.username || 'unknown' 
+  const adminUsername = authResult.username || 'unknown'
 
-  const { id } = await params
-  const queueId = parsePositiveIntParam(id)
+  const queueId = parsePositiveIntParam(params.id)
   if (!queueId) {
-    return NextResponse.json({ success: false, error: 'Invalid queue ID' }, { status: 400 })
+    return NextResponse.json(
+      { success: false, error: 'Invalid queue ID' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
 
   try {
-    const queue = await prisma.queue.findUnique({ where: { id: queueId } })
-    if (!queue) return NextResponse.json({ success: false, error: 'Queue not found' }, { status: 404 })
-    if (queue.status !== 'CALLED') {
-      return NextResponse.json({ success: false, error: 'Queue can only be completed if status is CALLED' }, { status: 400 })
-    }
-
-    const result = await prisma.$transaction(async (tx: any) => {
-      const updatedQueue = await tx.queue.update({
-        where: { id: queueId },
+    const result = await prisma.$transaction(async (tx) => {
+      // Atomic conditional transition: CALLED -> COMPLETED prevents concurrent
+      // clicks from racing into duplicate Transaction creation.
+      const claimed = await tx.queue.updateMany({
+        where: { id: queueId, status: 'CALLED' },
         data: { status: 'COMPLETED', completedAt: new Date() },
       })
-      const transactionRecord = await tx.transaction.create({
-        data: { queueId: updatedQueue.id, patientId: updatedQueue.patientId, status: 'PENDING' },
+
+      if (claimed.count !== 1) {
+        const existing = await tx.queue.findUnique({
+          where: { id: queueId },
+          select: { id: true, status: true },
+        })
+        if (!existing) return { kind: 'not_found' as const }
+        if (existing.status === 'COMPLETED') return { kind: 'already_completed' as const }
+        return { kind: 'invalid_status' as const }
+      }
+
+      const completedQueue = await tx.queue.findUnique({
+        where: { id: queueId },
+        select: { id: true, patientId: true, queueNumber: true },
       })
-      return { updatedQueue, transactionRecord }
+      if (!completedQueue) return { kind: 'not_found' as const }
+
+      const transactionRecord = await tx.transaction.create({
+        data: {
+          queueId: completedQueue.id,
+          patientId: completedQueue.patientId,
+          status: 'PENDING',
+        },
+      })
+
+      return {
+        kind: 'completed' as const,
+        queueNumber: completedQueue.queueNumber,
+        transactionId: transactionRecord.id,
+      }
     })
+
+    if (result.kind === 'not_found') {
+      return NextResponse.json(
+        { success: false, error: 'Queue not found' },
+        { status: 404, headers: NO_STORE_HEADERS }
+      )
+    }
+    if (result.kind === 'already_completed') {
+      return NextResponse.json(
+        { success: false, error: 'Queue has already been completed' },
+        { status: 409, headers: NO_STORE_HEADERS }
+      )
+    }
+    if (result.kind === 'invalid_status') {
+      return NextResponse.json(
+        { success: false, error: 'Queue can only be completed if status is CALLED' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      )
+    }
 
     await addAuditLog(
       adminUsername,
       'COMPLETE_QUEUE',
       'queue',
       queueId.toString(),
-      { queueNumber: queue.queueNumber, transactionId: result.transactionRecord.id },
-      request.headers.get('x-forwarded-for') || 'unknown'
+      { queueNumber: result.queueNumber, transactionId: result.transactionId },
+      getClientIp(request)
     )
 
-    return NextResponse.json({
-      success: true,
-      transaction_id: result.transactionRecord.id,
-      message: 'Queue completed and transaction created',
-    })
+    return NextResponse.json(
+      {
+        success: true,
+        transaction_id: result.transactionId,
+        message: 'Queue completed and transaction created',
+      },
+      { headers: NO_STORE_HEADERS }
+    )
   } catch (error) {
-    console.error('Error completing queue:', error)
-    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return NextResponse.json(
+        { success: false, error: 'Transaction already exists for this queue' },
+        { status: 409, headers: NO_STORE_HEADERS }
+      )
+    }
+    console.error(
+      '[PATCH /api/queue/:id/complete] Error:',
+      error instanceof Error ? error.message : 'unknown error'
+    )
+    return NextResponse.json(
+      { success: false, error: 'Internal server error' },
+      { status: 500, headers: NO_STORE_HEADERS }
+    )
   }
 }

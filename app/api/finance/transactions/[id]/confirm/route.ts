@@ -1,19 +1,23 @@
 export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs'
 
-import { NextResponse } from 'next/server' 
+import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { verifyAdminToken } from '@/lib/middleware/auth'
-import { writeFile, mkdir } from 'fs/promises'
-import { v4 as uuidv4 } from 'uuid'
 import { addAuditLog } from '@/lib/services/audit.service'
 import sharp from 'sharp'
-import path from 'path'
 import { parsePositiveIntParam } from '@/lib/validation'
+import {
+  PrivateReceiptStorageError,
+  storeFinanceReceipt,
+  toAdminReceiptProxyUrl,
+} from '@/lib/finance-receipt-storage'
 
 const MAX_PROOF_BYTES = 5 * 1024 * 1024
+const STRICT_AMOUNT_PATTERN = /^\d+(?:\.\d{1,2})?$/
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 
-// Schema validasi
 const confirmSchema = z
   .object({
     amount: z.number().finite().positive('Amount harus lebih dari 0').max(1_000_000_000_000),
@@ -21,50 +25,6 @@ const confirmSchema = z
   })
   .strict('Data konfirmasi tidak valid')
 
-/**
- * @openapi
- * /api/finance/transactions/{id}/confirm:
- *   post:
- *     summary: Konfirmasi pembayaran transaksi
- *     tags: [Finance]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: integer
- *         description: ID transaksi
- *     requestBody:
- *       required: true
- *       content:
- *         multipart/form-data:
- *           schema:
- *             type: object
- *             required:
- *               - amount
- *               - paymentMethod
- *             properties:
- *               amount:
- *                 type: number
- *               paymentMethod:
- *                 type: string
- *                 enum: [CASH, TRANSFER]
- *               proof:
- *                 type: string
- *                 format: binary
- *                 description: Bukti transfer (wajib jika paymentMethod=TRANSFER)
- *     responses:
- *       200:
- *         description: Transaksi berhasil dikonfirmasi
- *       400:
- *         description: Input tidak valid
- *       401:
- *         description: Tidak terautentikasi
- *       404:
- *         description: Transaksi tidak ditemukan
- */
 export async function POST(
   request: Request,
   { params }: { params: { id: string } }
@@ -74,118 +34,164 @@ export async function POST(
     if (!auth.valid) {
       return NextResponse.json(
         { success: false, error: auth.error },
-        { status: auth.status }
+        { status: auth.status || 401, headers: NO_STORE_HEADERS }
       )
     }
-    const adminUsername = auth.username || 'unknown' 
+    const adminUsername = auth.username || 'unknown'
 
     const transactionId = parsePositiveIntParam(params.id)
     if (!transactionId) {
       return NextResponse.json(
         { success: false, error: 'Invalid transaction ID' },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       )
     }
 
     const formData = await request.formData()
     const amountRaw = formData.get('amount')
-    const paymentMethodStr = formData.get('paymentMethod') as string
+    const paymentMethodStr = formData.get('paymentMethod')
     const proofFile = formData.get('proof') as File | null
 
-    const amount = parseFloat(amountRaw as string)
+    if (typeof amountRaw !== 'string' || !STRICT_AMOUNT_PATTERN.test(amountRaw.trim())) {
+      return NextResponse.json(
+        { success: false, error: 'Nominal pembayaran tidak valid' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      )
+    }
+
+    const amount = Number(amountRaw.trim())
     const parsed = confirmSchema.safeParse({ amount, paymentMethod: paymentMethodStr })
     if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: parsed.error.errors[0].message },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       )
     }
 
     const transaction = await prisma.transaction.findUnique({
       where: { id: transactionId },
-      include: { queue: { include: { patient: true } } }
+      select: { id: true, status: true },
     })
     if (!transaction) {
       return NextResponse.json(
         { success: false, error: 'Transaction not found' },
-        { status: 404 }
+        { status: 404, headers: NO_STORE_HEADERS }
+      )
+    }
+    if (transaction.status === 'CONFIRMED') {
+      return NextResponse.json(
+        { success: false, error: 'Transaksi sudah pernah dikonfirmasi' },
+        { status: 409, headers: NO_STORE_HEADERS }
       )
     }
 
-    let receiptUrl: string | null = null
-    if (paymentMethodStr === 'TRANSFER') {
-      if (!proofFile || proofFile.size === 0) {
+    let receiptRef: string | null = null
+    if (parsed.data.paymentMethod === 'TRANSFER') {
+      if (!proofFile || typeof proofFile.arrayBuffer !== 'function' || proofFile.size === 0) {
         return NextResponse.json(
           { success: false, error: 'Bukti transfer wajib diupload untuk metode TRANSFER' },
-          { status: 400 }
+          { status: 400, headers: NO_STORE_HEADERS }
         )
       }
       if (proofFile.size > MAX_PROOF_BYTES) {
         return NextResponse.json(
           { success: false, error: 'Ukuran bukti transfer maksimal 5MB' },
-          { status: 413 }
+          { status: 413, headers: NO_STORE_HEADERS }
         )
       }
 
       const bytes = await proofFile.arrayBuffer()
+      if (bytes.byteLength === 0 || bytes.byteLength > MAX_PROOF_BYTES) {
+        return NextResponse.json(
+          { success: false, error: 'Ukuran bukti transfer maksimal 5MB' },
+          { status: 413, headers: NO_STORE_HEADERS }
+        )
+      }
+
       let bufferToWrite: Buffer
       try {
-        // Decode with sharp so the bytes are a real raster image, then always
-        // re-encode to JPEG. The stored extension is fixed, not user-controlled.
+        // Decode with sharp to verify raster image bytes, then re-encode to JPEG.
         bufferToWrite = await sharp(Buffer.from(bytes))
           .rotate()
           .resize(1200, 1200, { fit: 'inside', withoutEnlargement: true })
-          .jpeg({ quality: 70 })
+          .jpeg({ quality: 75 })
           .toBuffer()
       } catch {
         return NextResponse.json(
           { success: false, error: 'Bukti transfer harus berupa gambar JPG/PNG yang valid' },
-          { status: 400 }
+          { status: 400, headers: NO_STORE_HEADERS }
         )
       }
 
-      const uploadDir = path.join(process.cwd(), 'public/uploads/finance')
-      await mkdir(uploadDir, { recursive: true })
-      const fileName = `${uuidv4()}.jpg`
-      const filePath = path.join(uploadDir, fileName)
-      await writeFile(filePath, bufferToWrite)
-      receiptUrl = `/uploads/finance/${fileName}`
+      // Store exclusively in private storage (Google Drive / Supabase private bucket),
+      // never in public/uploads/finance/.
+      receiptRef = await storeFinanceReceipt(bufferToWrite, transactionId, adminUsername)
     }
 
-    const updated = await prisma.transaction.update({
-      where: { id: transactionId },
+    const confirmedAt = new Date()
+    const updateResult = await prisma.transaction.updateMany({
+      where: {
+        id: transactionId,
+        OR: [{ status: 'PENDING' }, { status: null }],
+      },
       data: {
-        amount,
-        paymentMethod: paymentMethodStr as 'CASH' | 'TRANSFER',
+        amount: parsed.data.amount,
+        paymentMethod: parsed.data.paymentMethod,
         status: 'CONFIRMED',
-        confirmedAt: new Date(),
-        receiptUrl: receiptUrl ?? undefined,
+        confirmedAt,
+        receiptUrl: receiptRef ?? undefined,
       },
     })
+
+    if (updateResult.count === 0) {
+      return NextResponse.json(
+        { success: false, error: 'Transaksi sudah dikonfirmasi oleh proses lain' },
+        { status: 409, headers: NO_STORE_HEADERS }
+      )
+    }
+
+    const proxyReceiptUrl = toAdminReceiptProxyUrl(transactionId, receiptRef)
 
     await addAuditLog(
       adminUsername,
       'CONFIRM_TRANSACTION',
       'transaction',
       transactionId.toString(),
-      { amount, paymentMethod: paymentMethodStr, receiptUrl },
+      {
+        amount: parsed.data.amount,
+        paymentMethod: parsed.data.paymentMethod,
+        receiptUrl: proxyReceiptUrl,
+      },
       request.headers.get('x-forwarded-for') || 'unknown'
     )
 
-    return NextResponse.json({
-      success: true,
-      message: 'Transaksi berhasil dikonfirmasi',
-      data: {
-        id: updated.id,
-        status: updated.status,
-        confirmedAt: updated.confirmedAt,
+    return NextResponse.json(
+      {
+        success: true,
+        message: 'Transaksi berhasil dikonfirmasi',
+        data: {
+          id: transactionId,
+          status: 'CONFIRMED',
+          confirmedAt,
+          receiptUrl: proxyReceiptUrl,
+        },
       },
-    })
+      { headers: NO_STORE_HEADERS }
+    )
   } catch (error) {
-    console.error('Error confirming transaction:', error)
+    if (error instanceof PrivateReceiptStorageError) {
+      return NextResponse.json(
+        { success: false, error: error.message },
+        { status: error.status, headers: NO_STORE_HEADERS }
+      )
+    }
+    console.error(
+      '[POST /api/finance/transactions/:id/confirm] Error:',
+      error instanceof Error ? error.message : 'unknown error'
+    )
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     )
   }
 }

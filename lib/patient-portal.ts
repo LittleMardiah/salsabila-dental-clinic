@@ -213,6 +213,7 @@ export async function findPatientAccountByIdentifier(identifier: string) {
         OR: variants.map((phone) => ({ phone })),
       },
     },
+    orderBy: { createdAt: 'asc' },
     include: { patient: true },
   })
 }

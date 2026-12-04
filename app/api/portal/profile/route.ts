@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { normalizeEmail, requirePatientSession } from '@/lib/portal-auth'
+import { normalizeEmail, normalizePhone, requirePatientSession } from '@/lib/portal-auth'
 import { emailInputSchema, phoneInputSchema } from '@/lib/validation'
 
 function isPastDate(value: string): boolean {
@@ -91,7 +91,7 @@ export async function PATCH(request: Request) {
   }
 
   const email = normalizeEmail(parsed.data.email)
-  const phone = parsed.data.phone
+  const phone = normalizePhone(parsed.data.phone)
 
   try {
     const result = await prisma.$transaction(async (tx) => {

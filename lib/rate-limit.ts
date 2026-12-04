@@ -87,11 +87,13 @@ export async function consumeRateLimit(key: string, rule: RateLimitRule): Promis
 }
 
 /** 429 response that never reveals whether an account exists. */
-export function tooManyRequests(decision: RateLimitDecision): NextResponse {
+export function tooManyRequests(decision: RateLimitDecision, customError?: string): NextResponse {
   return NextResponse.json(
     {
       success: false,
-      error: 'Terlalu banyak percobaan. Silakan coba lagi beberapa saat lagi.',
+      error:
+        customError ||
+        'Terlalu banyak percobaan. Silakan coba lagi beberapa saat lagi.',
     },
     {
       status: 429,
@@ -103,12 +105,27 @@ export function tooManyRequests(decision: RateLimitDecision): NextResponse {
   )
 }
 
+function extractRightmostForwardedIp(headerValue: string | null): string | null {
+  if (!headerValue) return null
+  const parts = headerValue
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+  // When a trusted reverse proxy appends the true peer IP to X-Forwarded-For,
+  // the rightmost entry cannot be spoofed by client-prepended values.
+  return parts.length > 0 ? parts[parts.length - 1] : null
+}
+
+/**
+ * Extracts client IP while prioritizing platform-controlled single-IP headers
+ * over spoofable client-supplied X-Forwarded-For prefixes.
+ */
 export function getClientIp(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for')
   const candidates = [
-    forwarded?.split(',')[0],
-    request.headers.get('x-real-ip'),
+    extractRightmostForwardedIp(request.headers.get('x-vercel-forwarded-for')),
     request.headers.get('cf-connecting-ip'),
+    request.headers.get('x-real-ip'),
+    extractRightmostForwardedIp(request.headers.get('x-forwarded-for')),
   ]
 
   for (const candidate of candidates) {
@@ -123,12 +140,24 @@ export function hashRateLimitKey(value: string): string {
   return crypto.createHash('sha256').update(value).digest('hex')
 }
 
+export function scopedIpRateLimitKey(domain: string, scope: string, request: Request): string {
+  return `${domain}:${scope}:ip:${hashRateLimitKey(getClientIp(request))}`
+}
+
+export function scopedIdentifierRateLimitKey(
+  domain: string,
+  scope: string,
+  identifier: string
+): string {
+  const trimmed = identifier.trim().toLowerCase()
+  const normalized = trimmed.includes('@') ? trimmed : trimmed.replace(/\D/g, '') || trimmed
+  return `${domain}:${scope}:id:${hashRateLimitKey(normalized)}`
+}
+
 export function ipRateLimitKey(scope: string, request: Request): string {
-  return `patient:${scope}:ip:${hashRateLimitKey(getClientIp(request))}`
+  return scopedIpRateLimitKey('patient', scope, request)
 }
 
 export function identifierRateLimitKey(scope: string, identifier: string): string {
-  const trimmed = identifier.trim().toLowerCase()
-  const normalized = trimmed.includes('@') ? trimmed : trimmed.replace(/\D/g, '') || trimmed
-  return `patient:${scope}:id:${hashRateLimitKey(normalized)}`
+  return scopedIdentifierRateLimitKey('patient', scope, identifier)
 }

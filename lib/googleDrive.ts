@@ -159,34 +159,6 @@ export async function deleteFileFromDriveWithAdmin(fileId: string, adminUsername
   console.log(`[GoogleDrive OAuth] Deleted file: ${fileId}`);
 }
 
-// Get file URL menggunakan OAuth2 admin
-export async function getFileUrlWithAdmin(fileId: string, adminUsername: string): Promise<string> {
-  const driveInstance = await getDriveClientForAdmin(adminUsername);
-  try {
-    console.log(`[GoogleDrive OAuth] Creating public permission for file: ${fileId}`);
-    await driveInstance.permissions.create({
-      fileId,
-      requestBody: {
-        type: 'anyone',
-        role: 'reader',
-        allowFileDiscovery: false,
-      },
-    });
-  } catch (err: any) {
-    if (!err.message?.includes('duplicate')) {
-      console.error(
-        '[GoogleDrive OAuth] Failed to create permission for file:',
-        fileId,
-        err instanceof Error ? err.message : 'unknown error'
-      );
-    } else {
-      console.log(`[GoogleDrive OAuth] Permission already exists for file: ${fileId}`);
-    }
-  }
-  const file = await driveInstance.files.get({ fileId, fields: 'webViewLink' });
-  return file.data.webViewLink!;
-}
-
 // Mendapatkan atau membuat folder EMR menggunakan OAuth2 admin
 export async function getOrCreateEmrFolderWithAdmin(
   patientId: number,
@@ -230,6 +202,37 @@ export async function getOrCreateEmrFolderWithAdmin(
   const visitFolderId = await findOrCreateFolder(patientFolderId, `visit_${visitId}`);
   console.log(`[GoogleDrive OAuth] Final folder ID: ${visitFolderId}`);
   return visitFolderId;
+}
+
+// Mendapatkan atau membuat folder Finance menggunakan OAuth2 admin
+export async function getOrCreateFinanceFolderWithAdmin(
+  adminUsername: string
+): Promise<string> {
+  const driveInstance = await getDriveClientForAdmin(adminUsername);
+
+  async function findOrCreateFolder(parentId: string | undefined, folderName: string): Promise<string> {
+    const query = `name='${folderName}' and mimeType='application/vnd.google-apps.folder' and trashed=false${parentId ? ` and '${parentId}' in parents` : ''}`;
+    const res = await driveInstance.files.list({
+      q: query,
+      fields: 'files(id)',
+      pageSize: 1,
+    });
+    if (res.data.files && res.data.files.length > 0) {
+      return res.data.files[0].id!;
+    }
+    const folder = await driveInstance.files.create({
+      requestBody: {
+        name: folderName,
+        mimeType: 'application/vnd.google-apps.folder',
+        parents: parentId ? [parentId] : ['root'],
+      },
+      fields: 'id',
+    });
+    return folder.data.id!;
+  }
+
+  const rootFolderId = await findOrCreateFolder(undefined, 'SalsaDental');
+  return findOrCreateFolder(rootFolderId, 'Finance');
 }
 
 // FUNGSI LAMA (Service Account) - TETAP ADA UNTUK BACKUP
@@ -297,38 +300,6 @@ export async function deleteFileFromDrive(fileId: string) {
   console.log(`[GoogleDrive] Deleting file: ${fileId}`);
   await driveInstance.files.delete({ fileId })
   console.log(`[GoogleDrive] Deleted file: ${fileId}`);
-}
-
-/**
- * Dapatkan URL file (webViewLink) yang bisa diakses publik (menggunakan Service Account)
- * @param fileId - ID file
- * @returns Promise<string> - URL yang bisa diakses publik
- */
-export async function getFileUrl(fileId: string): Promise<string> {
-  const driveInstance = await getDriveInstance();
-  try {
-    console.log(`[GoogleDrive] Creating public permission for file: ${fileId}`);
-    await driveInstance.permissions.create({
-      fileId,
-      requestBody: {
-        type: 'anyone',
-        role: 'reader',
-        allowFileDiscovery: false,
-      },
-    })
-  } catch (err: any) {
-    if (!err.message?.includes('duplicate')) {
-      console.error(
-        '[GoogleDrive] Failed to create permission for file:',
-        fileId,
-        err instanceof Error ? err.message : 'unknown error'
-      )
-    } else {
-      console.log(`[GoogleDrive] Permission already exists for file: ${fileId}`);
-    }
-  }
-  const file = await driveInstance.files.get({ fileId, fields: 'webViewLink' })
-  return file.data.webViewLink!
 }
 
 /**

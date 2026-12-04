@@ -36,6 +36,9 @@ export const DEMO_ACCOUNTS: {
 ]
 
 export function isDemoEnabled(): boolean {
+  if (process.env.NODE_ENV === 'production') {
+    return process.env.PATIENT_DEMO_ENABLED === 'true'
+  }
   return process.env.PATIENT_DEMO_ENABLED !== 'false'
 }
 

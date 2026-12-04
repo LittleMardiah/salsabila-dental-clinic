@@ -1,128 +1,129 @@
 export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs'
 
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { verifyAdminToken } from '@/lib/middleware/auth'
-import { z } from 'zod'
 
-const preferenceSchema = z.object({
-  hiddenMenus: z.array(z.string()),
-})
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 
-/**
- * @openapi
- * /api/preferences:
- *   get:
- *     summary: Mendapatkan preferensi admin (menu yang disembunyikan)
- *     tags: [Preferences]
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: Preferensi berhasil diambil
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 hiddenMenus:
- *                   type: array
- *                   items:
- *                     type: string
- *       401:
- *         description: Tidak terautentikasi
- */
+const preferenceSchema = z
+  .object({
+    hiddenMenus: z
+      .array(z.string().trim().min(1, 'Nama menu tidak boleh kosong').max(64, 'Nama menu terlalu panjang'))
+      .max(50, 'Jumlah menu tersembunyi melebihi batas'),
+  })
+  .strict('Data preferensi tidak valid')
+
 export async function GET(request: Request) {
   const auth = await verifyAdminToken(request)
-  if (!auth.valid) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status })
+  if (!auth.valid || !auth.username) {
+    return NextResponse.json(
+      { error: auth.error || 'Unauthorized' },
+      { status: auth.status || 401, headers: NO_STORE_HEADERS }
+    )
   }
 
-  const adminId = auth.username!
+  const adminId = auth.username
 
-  let pref = await prisma.adminPreference.findUnique({
-    where: { adminId },
-  })
-
-  if (!pref) {
-    pref = await prisma.adminPreference.create({
-      data: {
+  try {
+    // Atomic upsert prevents P2002 race when multiple admin tabs open at once.
+    const pref = await prisma.adminPreference.upsert({
+      where: { adminId },
+      update: {},
+      create: {
         adminId,
         hiddenMenus: [],
         googleAccessToken: null,
         googleRefreshToken: null,
         googleTokenExpiry: null,
       },
+      select: {
+        hiddenMenus: true,
+        googleAccessToken: true,
+      },
     })
-  }
 
-  return NextResponse.json({
-    success: true,
-    hiddenMenus: pref.hiddenMenus,
-    googleConnected: !!pref.googleAccessToken,
-  })
+    return NextResponse.json(
+      {
+        success: true,
+        hiddenMenus: pref.hiddenMenus,
+        googleConnected: !!pref.googleAccessToken,
+      },
+      { headers: NO_STORE_HEADERS }
+    )
+  } catch (error) {
+    console.error(
+      '[GET /api/preferences] Error:',
+      error instanceof Error ? error.message : 'unknown error'
+    )
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500, headers: NO_STORE_HEADERS }
+    )
+  }
 }
 
-/**
- * @openapi
- * /api/preferences:
- *   post:
- *     summary: Menyimpan preferensi admin (menu yang disembunyikan)
- *     tags: [Preferences]
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - hiddenMenus
- *             properties:
- *               hiddenMenus:
- *                 type: array
- *                 items:
- *                   type: string
- *     responses:
- *       200:
- *         description: Preferensi berhasil disimpan
- *       400:
- *         description: Input tidak valid
- *       401:
- *         description: Tidak terautentikasi
- */
 export async function POST(request: Request) {
   const auth = await verifyAdminToken(request)
-  if (!auth.valid) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status })
+  if (!auth.valid || !auth.username) {
+    return NextResponse.json(
+      { error: auth.error || 'Unauthorized' },
+      { status: auth.status || 401, headers: NO_STORE_HEADERS }
+    )
   }
 
-  const body = await request.json()
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    return NextResponse.json(
+      { error: 'Invalid JSON' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
+  }
+
   const parsed = preferenceSchema.safeParse(body)
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.errors[0].message }, { status: 400 })
+    return NextResponse.json(
+      { error: parsed.error.errors[0]?.message || 'Input tidak valid' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
 
-  const { hiddenMenus } = parsed.data
-  const adminId = auth.username!
+  const hiddenMenus = Array.from(new Set(parsed.data.hiddenMenus))
+  const adminId = auth.username
 
-  const pref = await prisma.adminPreference.upsert({
-    where: { adminId },
-    update: { hiddenMenus },
-    create: {
-      adminId,
-      hiddenMenus,
-      googleAccessToken: null,
-      googleRefreshToken: null,
-      googleTokenExpiry: null,
-    },
-  })
+  try {
+    const pref = await prisma.adminPreference.upsert({
+      where: { adminId },
+      update: { hiddenMenus },
+      create: {
+        adminId,
+        hiddenMenus,
+        googleAccessToken: null,
+        googleRefreshToken: null,
+        googleTokenExpiry: null,
+      },
+      select: { hiddenMenus: true },
+    })
 
-  return NextResponse.json({
-    success: true,
-    hiddenMenus: pref.hiddenMenus,
-  })
+    return NextResponse.json(
+      {
+        success: true,
+        hiddenMenus: pref.hiddenMenus,
+      },
+      { headers: NO_STORE_HEADERS }
+    )
+  } catch (error) {
+    console.error(
+      '[POST /api/preferences] Error:',
+      error instanceof Error ? error.message : 'unknown error'
+    )
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500, headers: NO_STORE_HEADERS }
+    )
+  }
 }

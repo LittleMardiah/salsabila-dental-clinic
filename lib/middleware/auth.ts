@@ -1,10 +1,12 @@
 import jwt from 'jsonwebtoken'
 import { NextRequest } from 'next/server'
 import { isAdminTokenPayload } from '@/lib/admin-auth'
+import { isAdminSessionVersionValid } from '@/lib/admin-session'
 
 export type AdminPayload = {
   username: string
   role: 'admin'
+  sessionVersion: number
   iat?: number
   exp?: number
 }
@@ -12,7 +14,7 @@ export type AdminPayload = {
 function parseCookies(cookieHeader: string): Record<string, string> {
   const cookies: Record<string, string> = {}
   if (!cookieHeader) return cookies
-  cookieHeader.split(';').forEach(cookie => {
+  cookieHeader.split(';').forEach((cookie) => {
     const trimmed = cookie.trim()
     if (!trimmed) return
     const firstEq = trimmed.indexOf('=')
@@ -24,14 +26,15 @@ function parseCookies(cookieHeader: string): Record<string, string> {
   return cookies
 }
 
-export async function verifyAdminToken(request: Request): Promise<{ valid: boolean; error?: string; status?: number; username?: string }> {
+export async function verifyAdminToken(
+  request: Request
+): Promise<{ valid: boolean; error?: string; status?: number; username?: string }> {
   const jwtSecret = process.env.JWT_SECRET
   if (!jwtSecret) {
     console.error('[verifyAdminToken] JWT_SECRET belum dikonfigurasi')
     return { valid: false, error: 'Server configuration error', status: 503 }
   }
 
-  // Ambil cookie dari header request
   const cookieHeader = request.headers.get('cookie') || ''
   const cookies = parseCookies(cookieHeader)
   const token = cookies.token
@@ -44,6 +47,13 @@ export async function verifyAdminToken(request: Request): Promise<{ valid: boole
     const decoded = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] })
     if (!isAdminTokenPayload(decoded)) {
       return { valid: false, error: 'Forbidden', status: 403 }
+    }
+    const stillActive = await isAdminSessionVersionValid(
+      decoded.username,
+      decoded.sessionVersion
+    )
+    if (!stillActive) {
+      return { valid: false, error: 'Session revoked or expired', status: 401 }
     }
     return { valid: true, username: decoded.username }
   } catch (error) {
@@ -72,7 +82,10 @@ export async function verifyPatientToken(request: Request | NextRequest): Promis
     return { valid: false, error: 'Server error', status: 500 }
   }
   try {
-    const decoded = jwt.verify(token, jwtSecret) as { queueId: number; role: string }
+    const decoded = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] }) as {
+      queueId: number
+      role: string
+    }
     if (decoded.role !== 'patient') {
       return { valid: false, error: 'Access denied', status: 403 }
     }

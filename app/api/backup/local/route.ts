@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs'
 
 // app/api/backup/local/route.ts
 import { NextResponse } from 'next/server'
@@ -7,122 +8,140 @@ import { verifyAdminToken } from '@/lib/middleware/auth'
 import archiver from 'archiver'
 import fs from 'fs'
 import path from 'path'
-import { sanitizeAdminPreferences } from '@/lib/backup-sanitize'
+import { sanitizeAdminPreferences, sanitizePatientAccounts } from '@/lib/backup-sanitize'
 
-/**
- * @openapi
- * /api/backup/local:
- *   get:
- *     summary: Download backup lokal (ZIP)
- *     description: Membuat file ZIP berisi seluruh database dan folder uploads, kemudian mengirimkannya sebagai file download.
- *     tags: [Backup]
- *     security:
- *       - bearerAuth: []
- *     responses:
- *       200:
- *         description: File ZIP berisi backup
- *         content:
- *           application/zip:
- *             schema:
- *               type: string
- *               format: binary
- *       401:
- *         description: Tidak terautentikasi
- *       500:
- *         description: Gagal membuat backup
- */
+const ALLOWED_ARCHIVE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp'])
+
+function appendSafeImagesFromDir(
+  archive: archiver.Archiver,
+  sourceDir: string,
+  archivePrefix: string
+) {
+  if (!fs.existsSync(sourceDir)) return
+  const entries = fs.readdirSync(sourceDir, { withFileTypes: true })
+  for (const entry of entries) {
+    if (entry.isSymbolicLink()) continue
+    const fullPath = path.join(sourceDir, entry.name)
+    const archivePath = `${archivePrefix}/${entry.name}`
+    if (entry.isDirectory()) {
+      appendSafeImagesFromDir(archive, fullPath, archivePath)
+    } else if (entry.isFile()) {
+      const ext = path.extname(entry.name).toLowerCase()
+      if (ALLOWED_ARCHIVE_EXTENSIONS.has(ext)) {
+        archive.file(fullPath, { name: archivePath })
+      }
+    }
+  }
+}
+
 export async function GET(request: Request) {
   const auth = await verifyAdminToken(request)
   if (!auth.valid) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status })
+    return NextResponse.json({ error: auth.error }, { status: auth.status || 401 })
   }
 
-  // Ambil data dari database
-  const [
-    patients,
-    queues,
-    medicalVisits,
-    medicalPhotos,
-    transactions,
-    dailyReconciliations,
-    auditLogs,
-    adminPreferences,
-    webPushSubscriptions,
-  ] = await Promise.all([
-    prisma.patient.findMany(),
-    prisma.queue.findMany(),
-    prisma.medicalVisit.findMany(),
-    prisma.medicalPhoto.findMany(),
-    prisma.transaction.findMany(),
-    prisma.dailyReconciliation.findMany(),
-    prisma.auditLog.findMany(),
-    prisma.adminPreference.findMany(),
-    prisma.webPushSubscription.findMany(),
-  ])
-
-  const backupData = {
-    metadata: {
-      version: '1.0',
-      timestamp: new Date().toISOString(),
-      exportedBy: auth.username,
-      totalRecords: {
-        patients: patients.length,
-        queues: queues.length,
-        medicalVisits: medicalVisits.length,
-        medicalPhotos: medicalPhotos.length,
-        transactions: transactions.length,
-        dailyReconciliations: dailyReconciliations.length,
-        auditLogs: auditLogs.length,
-        adminPreferences: adminPreferences.length,
-        webPushSubscriptions: webPushSubscriptions.length,
-      },
-    },
-    data: {
+  try {
+    const [
       patients,
+      patientAccounts,
       queues,
       medicalVisits,
       medicalPhotos,
       transactions,
       dailyReconciliations,
       auditLogs,
-      adminPreferences: sanitizeAdminPreferences(adminPreferences),
+      adminPreferences,
       webPushSubscriptions,
-    },
-  }
+      clinicStatus,
+    ] = await Promise.all([
+      prisma.patient.findMany(),
+      prisma.patientAccount.findMany(),
+      prisma.queue.findMany(),
+      prisma.medicalVisit.findMany(),
+      prisma.medicalPhoto.findMany(),
+      prisma.transaction.findMany(),
+      prisma.dailyReconciliation.findMany(),
+      prisma.auditLog.findMany(),
+      prisma.adminPreference.findMany(),
+      prisma.webPushSubscription.findMany(),
+      prisma.clinicStatus.findMany(),
+    ])
 
-  const jsonString = JSON.stringify(backupData, null, 2)
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
-  const zipFileName = `backup-${timestamp}.zip`
+    const sanitizedAccounts = sanitizePatientAccounts(patientAccounts)
+    const sanitizedPreferences = sanitizeAdminPreferences(adminPreferences)
 
-  // Buat ZIP stream
-  const archive = archiver('zip', { zlib: { level: 9 } })
-  archive.append(jsonString, { name: 'database.json' })
-
-  // Tambahkan folder uploads jika ada
-  const uploadsDir = path.join(process.cwd(), 'public', 'uploads')
-  if (fs.existsSync(uploadsDir)) {
-    archive.directory(uploadsDir, 'uploads')
-  } else {
-    console.warn('Folder uploads tidak ditemukan:', uploadsDir)
-  }
-
-  // Set header response
-  const headers = new Headers()
-  headers.set('Content-Type', 'application/zip')
-  headers.set('Content-Disposition', `attachment; filename="${zipFileName}"`)
-
-  // Return stream response dengan ReadableStream
-  const stream = new ReadableStream({
-    start(controller) {
-      archive.on('data', (chunk: Buffer) => controller.enqueue(chunk))
-      archive.on('end', () => controller.close())
-      archive.on('error', (err: Error) => controller.error(err))
-      archive.finalize()
+    const backupData = {
+      metadata: {
+        version: '1.1',
+        timestamp: new Date().toISOString(),
+        exportedBy: auth.username,
+        totalRecords: {
+          patients: patients.length,
+          patientAccounts: sanitizedAccounts.length,
+          queues: queues.length,
+          medicalVisits: medicalVisits.length,
+          medicalPhotos: medicalPhotos.length,
+          transactions: transactions.length,
+          dailyReconciliations: dailyReconciliations.length,
+          auditLogs: auditLogs.length,
+          adminPreferences: sanitizedPreferences.length,
+          webPushSubscriptions: webPushSubscriptions.length,
+          clinicStatus: clinicStatus.length,
+        },
+      },
+      data: {
+        patients,
+        patientAccounts: sanitizedAccounts,
+        queues,
+        medicalVisits,
+        medicalPhotos,
+        transactions,
+        dailyReconciliations,
+        auditLogs,
+        adminPreferences: sanitizedPreferences,
+        webPushSubscriptions,
+        clinicStatus,
+      },
     }
-  })
 
-  return new NextResponse(stream, {
-    status: 200,
-    headers,
-  })
+    const jsonString = JSON.stringify(backupData, null, 2)
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
+    const zipFileName = `backup-${timestamp}.zip`
+
+    const archive = archiver('zip', { zlib: { level: 9 } })
+    archive.append(jsonString, { name: 'database.json' })
+
+    // Archive private local attachments (raster images only) when present.
+    const privateStorageDir = path.join(process.cwd(), '.private-storage')
+    appendSafeImagesFromDir(archive, privateStorageDir, 'uploads/private')
+
+    const headers = new Headers()
+    headers.set('Content-Type', 'application/zip')
+    headers.set('Content-Disposition', `attachment; filename="${zipFileName}"`)
+    headers.set('Cache-Control', 'private, no-store')
+    headers.set('X-Content-Type-Options', 'nosniff')
+
+    const stream = new ReadableStream({
+      start(controller) {
+        archive.on('data', (chunk: Buffer) => controller.enqueue(chunk))
+        archive.on('end', () => controller.close())
+        archive.on('error', (err: Error) => controller.error(err))
+        archive.finalize()
+      },
+    })
+
+    return new NextResponse(stream, {
+      status: 200,
+      headers,
+    })
+  } catch (error) {
+    console.error(
+      '[GET /api/backup/local] gagal membuat backup:',
+      error instanceof Error ? error.message : 'unknown error'
+    )
+    return NextResponse.json(
+      { success: false, error: 'Gagal membuat arsip backup' },
+      { status: 500, headers: { 'Cache-Control': 'no-store' } }
+    )
+  }
 }

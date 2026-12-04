@@ -22,24 +22,33 @@ const demoSchema = z.object({
 
 /** Quick access to the two seeded test accounts (prototype phase only). */
 export async function GET() {
-  return NextResponse.json({
-    success: true,
-    enabled: isDemoEnabled(),
-    accounts: DEMO_ACCOUNTS.map((account) => ({
-      ...account,
-      password: DEMO_PASSWORD,
-    })),
-  })
+  const enabled = isDemoEnabled()
+  return NextResponse.json(
+    {
+      success: true,
+      enabled,
+      accounts: enabled
+        ? DEMO_ACCOUNTS.map((account) => ({
+            ...account,
+            password: DEMO_PASSWORD,
+          }))
+        : [],
+    },
+    { headers: { 'Cache-Control': 'no-store' } }
+  )
 }
 
 function withSession(
   account: { id: number; email: string; sessionVersion: number },
   patient: { id: number; name: string }
 ) {
-  const response = NextResponse.json({
-    success: true,
-    patient: { id: patient.id, name: patient.name, email: account.email },
-  })
+  const response = NextResponse.json(
+    {
+      success: true,
+      patient: { id: patient.id, name: patient.name, email: account.email },
+    },
+    { headers: { 'Cache-Control': 'no-store' } }
+  )
   response.cookies.set(
     PATIENT_SESSION_COOKIE,
     signPatientSession(account.id, patient.id, account.sessionVersion),
@@ -49,6 +58,13 @@ function withSession(
 }
 
 export async function POST(request: Request) {
+  if (!isDemoEnabled()) {
+    return NextResponse.json(
+      { success: false, error: 'Akun demo dinonaktifkan pada lingkungan ini.' },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } }
+    )
+  }
+
   if (!isPortalAuthConfigured()) {
     return NextResponse.json(
       { success: false, error: 'Layanan autentikasi belum siap. Hubungi Admin klinik.' },
@@ -58,10 +74,6 @@ export async function POST(request: Request) {
 
   const ipLimit = await consumeRateLimit(ipRateLimitKey('demo', request), DEMO_IP_RULE)
   if (!ipLimit.allowed) return tooManyRequests(ipLimit)
-
-  if (!isDemoEnabled()) {
-    return NextResponse.json({ success: false, error: 'Akun demo dinonaktifkan pada lingkungan ini.' }, { status: 403 })
-  }
 
   let body: unknown
   try {

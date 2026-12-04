@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs'
 
 import crypto from 'crypto'
 import { NextResponse } from 'next/server'
@@ -25,18 +26,19 @@ const resetSchema = z
 
 const RESET_IP_RULE = { limit: 10, windowSeconds: 15 * 60 }
 const RESET_TICKET_RULE = { limit: 5, windowSeconds: 15 * 60 }
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 
 function hashesMatch(a: string, b: string): boolean {
   if (a.length !== b.length) return false
   return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b))
 }
 
-/** Final step: save the new password using the ticket from the OTP step. */
+/** Final step: atomically redeem the single-use reset ticket and update the password. */
 export async function POST(request: Request) {
   if (!isPortalAuthConfigured()) {
     return NextResponse.json(
       { success: false, error: 'Layanan autentikasi belum siap. Hubungi Admin klinik.' },
-      { status: 503, headers: { 'Cache-Control': 'no-store' } }
+      { status: 503, headers: NO_STORE_HEADERS }
     )
   }
 
@@ -47,14 +49,17 @@ export async function POST(request: Request) {
   try {
     body = await request.json()
   } catch {
-    return NextResponse.json({ success: false, error: 'Format permintaan tidak valid' }, { status: 400 })
+    return NextResponse.json(
+      { success: false, error: 'Format permintaan tidak valid' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
 
   const parsed = resetSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json(
       { success: false, error: parsed.error.errors[0]?.message || 'Data tidak valid' },
-      { status: 400 }
+      { status: 400, headers: NO_STORE_HEADERS }
     )
   }
 
@@ -65,7 +70,7 @@ export async function POST(request: Request) {
         error:
           'Kata sandi belum cukup kuat. Gunakan minimal 8 karakter dengan huruf besar, huruf kecil, dan angka.',
       },
-      { status: 400 }
+      { status: 400, headers: NO_STORE_HEADERS }
     )
   }
 
@@ -79,11 +84,14 @@ export async function POST(request: Request) {
   if (!accountId) {
     return NextResponse.json(
       { success: false, error: 'Sesi pemulihan sudah berakhir. Ulangi verifikasi OTP.' },
-      { status: 400 }
+      { status: 400, headers: NO_STORE_HEADERS }
     )
   }
 
-  const account = await prisma.patientAccount.findUnique({ where: { id: accountId } })
+  const account = await prisma.patientAccount.findUnique({
+    where: { id: accountId },
+    select: { id: true, patientId: true, resetTokenHash: true, resetTokenExpiresAt: true },
+  })
   const expectedHash = account?.resetTokenHash
   const ticketHash = hashResetToken(parsed.data.resetTicket)
   if (
@@ -95,31 +103,57 @@ export async function POST(request: Request) {
   ) {
     return NextResponse.json(
       { success: false, error: 'Sesi pemulihan sudah berakhir. Ulangi verifikasi OTP.' },
-      { status: 400 }
+      { status: 400, headers: NO_STORE_HEADERS }
     )
   }
 
+  const newPasswordHash = await hashPassword(parsed.data.password)
+  const now = new Date()
+
+  // Atomically consume the reset ticket (`resetTokenHash: ticketHash`) inside a
+  // transaction so parallel requests cannot redeem the same ticket twice.
   // Incrementing sessionVersion revokes every cookie issued before this reset.
-  const updated = await prisma.patientAccount.update({
-    where: { id: account.id },
-    data: {
-      passwordHash: await hashPassword(parsed.data.password),
-      resetTokenHash: null,
-      resetTokenExpiresAt: null,
-      resetAttempts: 0,
-      sessionVersion: { increment: 1 },
-      lastLoginAt: new Date(),
-    },
-    select: { sessionVersion: true },
+  const updated = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.patientAccount.updateMany({
+      where: {
+        id: account.id,
+        resetTokenHash: ticketHash,
+        resetTokenExpiresAt: { gt: now },
+      },
+      data: {
+        passwordHash: newPasswordHash,
+        resetTokenHash: null,
+        resetTokenExpiresAt: null,
+        resetAttempts: 0,
+        sessionVersion: { increment: 1 },
+        lastLoginAt: now,
+      },
+    })
+    if (claimed.count !== 1) return null
+
+    return tx.patientAccount.findUnique({
+      where: { id: account.id },
+      select: { patientId: true, sessionVersion: true },
+    })
   })
 
-  const response = NextResponse.json({
-    success: true,
-    message: 'Kata sandi berhasil diperbarui. Anda sudah masuk kembali.',
-  })
+  if (!updated) {
+    return NextResponse.json(
+      { success: false, error: 'Sesi pemulihan sudah berakhir atau sudah digunakan. Ulangi verifikasi OTP.' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
+  }
+
+  const response = NextResponse.json(
+    {
+      success: true,
+      message: 'Kata sandi berhasil diperbarui. Anda sudah masuk kembali.',
+    },
+    { headers: NO_STORE_HEADERS }
+  )
   response.cookies.set(
     PATIENT_SESSION_COOKIE,
-    signPatientSession(account.id, account.patientId, updated.sessionVersion),
+    signPatientSession(account.id, updated.patientId, updated.sessionVersion),
     patientCookieOptions()
   )
   return response
