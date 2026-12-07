@@ -19,14 +19,14 @@ function ClinicStatus({ className = '' }: { className?: string }) {
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--pp-hairline)] px-2.5 py-1 text-[10px] font-semibold tracking-wide ${
+      className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--pp-hairline)] px-2.5 py-1 text-xs font-medium ${
         isOpen === undefined
           ? 'bg-[var(--pp-soft)] text-[var(--pp-muted)]'
           : isOpen
           ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
           : 'bg-[var(--pp-accent-soft)] text-[var(--pp-accent)]'
       } ${className}`}
-      title="Status klinik tersinkron dari Admin"
+      title="Status operasional klinik hari ini"
     >
       <span className={`h-1.5 w-1.5 rounded-full ${isOpen === undefined ? 'bg-[var(--pp-muted)]' : isOpen ? 'bg-emerald-500' : 'bg-[var(--pp-accent)]'}`} />
       {isOpen === undefined ? 'Memuat' : isOpen ? 'Klinik Buka' : 'Klinik Tutup'}
@@ -54,9 +54,9 @@ function PortalSidebar() {
   return (
     <aside className="hidden md:flex md:w-[236px] md:shrink-0 md:flex-col md:py-8 lg:w-[264px]">
       <div className="sticky top-8 flex max-h-[calc(100dvh-4rem)] flex-col gap-8">
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <PatientBrand />
-          <p className="font-mono-tech text-[9px] uppercase tracking-[0.22em] text-[var(--pp-muted)]">Portal Pasien</p>
+          <p className="text-xs font-medium text-[var(--pp-muted)]">Portal Pasien</p>
         </div>
 
         <nav aria-label="Navigasi pasien" className="space-y-1">
@@ -68,7 +68,7 @@ function PortalSidebar() {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
-                className={`tactile group relative flex items-center gap-3 rounded-2xl px-3.5 py-3 text-[12px] transition-colors duration-300 ${
+                className={`group relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-colors duration-150 ${
                   active
                     ? 'border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] font-semibold text-[var(--pp-text)] shadow-[var(--pp-shadow)]'
                     : 'font-medium text-[var(--pp-secondary)] hover:bg-[var(--pp-soft)] hover:text-[var(--pp-text)]'
@@ -76,7 +76,7 @@ function PortalSidebar() {
               >
                 <span
                   aria-hidden="true"
-                  className={`absolute left-0 top-1/2 h-6 w-[2px] -translate-y-1/2 rounded-full bg-[var(--pp-accent)] transition-all duration-300 ${
+                  className={`absolute left-0 top-1/2 h-5 w-[2px] -translate-y-1/2 rounded-full bg-[var(--pp-accent)] transition-[transform,opacity] duration-200 ${
                     active ? 'scale-y-100 opacity-100' : 'scale-y-0 opacity-0'
                   }`}
                 />
@@ -89,14 +89,14 @@ function PortalSidebar() {
 
         <div className="mt-auto space-y-4">
           <div className="rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] p-3.5 shadow-[var(--pp-shadow)]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--pp-muted)]">Status Klinik</p>
+            <p className="text-xs font-medium text-[var(--pp-muted)]">Status klinik</p>
             <div className="mt-2">
               <ClinicStatus />
             </div>
-            <p className="mt-2 text-[10px] leading-relaxed text-[var(--pp-muted)]">Tersinkron otomatis dengan dashboard Admin.</p>
+            <p className="mt-2 text-xs leading-relaxed text-[var(--pp-muted)]">Diperbarui langsung dari meja resepsionis klinik.</p>
           </div>
           <div className="flex items-center justify-between gap-2 px-1">
-            <span className="text-[11px] font-medium text-[var(--pp-secondary)]">Tema tampilan</span>
+            <span className="text-xs font-medium text-[var(--pp-secondary)]">Tema tampilan</span>
             <PatientThemeButton />
           </div>
         </div>
@@ -111,9 +111,9 @@ function PortalBottomNav() {
   return (
     <nav
       aria-label="Navigasi pasien"
-      className="pp-glass pp-nav-safe fixed bottom-0 left-1/2 z-40 w-full max-w-[520px] -translate-x-1/2 border-t border-[var(--pp-hairline)] px-2 pt-1 md:hidden"
+      className="pp-glass pp-nav-safe fixed inset-x-0 bottom-0 z-40 w-full border-t border-[var(--pp-hairline)] px-2 pt-1 md:hidden"
     >
-      <div className="grid grid-cols-4">
+      <div className="mx-auto grid max-w-[520px] grid-cols-4">
         {NAV_ITEMS.map((item) => {
           const active = pathname === item.href
           const Icon = item.icon
@@ -122,18 +122,18 @@ function PortalBottomNav() {
               key={item.href}
               href={item.href}
               aria-current={active ? 'page' : undefined}
-              className={`tactile relative flex flex-col items-center justify-center gap-1 py-2 transition-colors duration-300 ${
+              className={`relative flex flex-col items-center justify-center gap-1 py-2 transition-colors duration-150 ${
                 active ? 'text-[var(--pp-accent)]' : 'text-[var(--pp-muted)] hover:text-[var(--pp-text)]'
               }`}
             >
               <span
                 aria-hidden="true"
-                className={`absolute -top-1 h-[2px] w-8 rounded-full bg-[var(--pp-accent)] transition-all duration-300 ${
+                className={`absolute -top-1 h-[2px] w-8 rounded-full bg-[var(--pp-accent)] transition-[transform,opacity] duration-200 ${
                   active ? 'scale-x-100 opacity-100' : 'scale-x-50 opacity-0'
                 }`}
               />
-              <Icon className="h-[19px] w-[19px]" strokeWidth={1.6} />
-              <span className={`text-[10px] tracking-[0.02em] ${active ? 'font-semibold' : 'font-medium'}`}>{item.label}</span>
+              <Icon className="h-[18px] w-[18px]" strokeWidth={1.6} />
+              <span className={`text-xs ${active ? 'font-semibold' : 'font-medium'}`}>{item.label}</span>
             </Link>
           )
         })}

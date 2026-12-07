@@ -35,7 +35,7 @@ export function useDarkMode() {
 }
 
 /**
- * Cursor- and touch-reactive soft Dusty Rose shimmer.
+ * Calm Dusty Rose emphasis span (replaces cursor-reactive gradient shimmer).
  */
 export function SanctuaryShimmerSpan({
   darkMode,
@@ -44,49 +44,8 @@ export function SanctuaryShimmerSpan({
   darkMode: boolean
   children: React.ReactNode
 }) {
-  const spanRef = useRef<HTMLSpanElement | null>(null)
-  const [glowPos, setGlowPos] = useState({ x: 50, y: 50, active: false })
-
-  const updatePointer = (clientX: number, clientY: number) => {
-    if (!spanRef.current) return
-    const rect = spanRef.current.getBoundingClientRect()
-    const px = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100))
-    const py = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100))
-    setGlowPos({ x: px, y: py, active: true })
-  }
-
   return (
-    <span
-      ref={spanRef}
-      onMouseMove={(e) => updatePointer(e.clientX, e.clientY)}
-      onMouseEnter={(e) => updatePointer(e.clientX, e.clientY)}
-      onMouseLeave={() => setGlowPos((prev) => ({ ...prev, active: false }))}
-      onTouchStart={(e) => {
-        const touch = e.touches?.[0]
-        if (touch) updatePointer(touch.clientX, touch.clientY)
-      }}
-      onTouchMove={(e) => {
-        const touch = e.touches?.[0]
-        if (touch) updatePointer(touch.clientX, touch.clientY)
-      }}
-      onTouchEnd={() =>
-        setTimeout(() => setGlowPos((prev) => ({ ...prev, active: false })), 900)
-      }
-      style={{
-        backgroundImage: darkMode
-          ? `radial-gradient(circle at ${glowPos.x}% ${glowPos.y}%, #FFE1E1 0%, #E5A6A6 34%, #C47373 100%)`
-          : `radial-gradient(circle at ${glowPos.x}% ${glowPos.y}%, #E89999 0%, #9E5656 38%, #6E3737 100%)`,
-        WebkitBackgroundClip: 'text',
-        backgroundClip: 'text',
-        color: 'transparent',
-        textShadow: glowPos.active
-          ? darkMode
-            ? '0 0 24px rgba(229, 166, 166, 0.42)'
-            : '0 0 22px rgba(208, 128, 128, 0.36)'
-          : 'none',
-      }}
-      className="relative inline-block italic transition-[text-shadow] duration-300 ease-out cursor-default select-none"
-    >
+    <span className={darkMode ? 'text-[#E5A6A6]' : 'text-[#8B4F4F]'}>
       {children}
     </span>
   )
@@ -134,41 +93,20 @@ export function MagneticSanctuaryButton({
   darkMode: boolean
   children: React.ReactNode
 }) {
-  const btnRef = useRef<HTMLButtonElement | null>(null)
-  const [offset, setOffset] = useState({ x: 0, y: 0 })
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (!btnRef.current) return
-    const rect = btnRef.current.getBoundingClientRect()
-    const relX = e.clientX - (rect.left + rect.width / 2)
-    const relY = e.clientY - (rect.top + rect.height / 2)
-    setOffset({ x: relX * 0.14, y: relY * 0.2 })
-  }
-
   return (
     <button
-      ref={btnRef}
       type="button"
       onClick={onClick}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={() => setOffset({ x: 0, y: 0 })}
-      style={{
-        transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
-        background: darkMode
-          ? 'linear-gradient(135deg, #E5A6A6 0%, #D08080 55%, #8B4F4F 100%)'
-          : 'linear-gradient(135deg, #DC9696 0%, #D08080 55%, #8B4F4F 100%)',
-      }}
-      className={`group relative inline-flex items-center gap-3.5 sm:gap-4 px-7 sm:px-10 py-3.5 sm:py-4 rounded-full text-xs sm:text-sm font-medium tracking-[0.015em] overflow-hidden transition-[box-shadow,transform] duration-300 ease-out cursor-pointer select-none ${
+      className={`group inline-flex items-center gap-3 px-6 sm:px-8 py-3.5 rounded-xl text-sm font-medium transition-[background-color,transform] duration-150 ease-out active:scale-[0.98] cursor-pointer select-none ${
         darkMode
-          ? 'text-[#120E0F] shadow-[0_14px_40px_-14px_rgba(208,128,128,0.5)] hover:shadow-[0_18px_48px_-12px_rgba(229,166,166,0.62)]'
-          : 'text-white shadow-[0_14px_38px_-14px_rgba(139,79,79,0.42)] hover:shadow-[0_18px_46px_-12px_rgba(139,79,79,0.54)]'
+          ? 'bg-[#E5A6A6] hover:bg-[#ECB8B8] text-[#120E0F]'
+          : 'bg-[#8B4F4F] hover:bg-[#7A4343] text-white'
       }`}
     >
-      <span className="pointer-events-none absolute inset-[1px] rounded-full border border-white/30" />
-      <span className="relative z-10">{children}</span>
+      <span>{children}</span>
       <span
-        className={`relative z-10 w-7 h-7 rounded-full flex items-center justify-center transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
-          darkMode ? 'bg-[#120E0F]/10' : 'bg-white/20'
+        className={`w-6 h-6 rounded-lg flex items-center justify-center transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
+          darkMode ? 'bg-[#120E0F]/10' : 'bg-white/15'
         }`}
       >
         <ArrowUpRight className="w-3.5 h-3.5" />
@@ -184,7 +122,7 @@ export function SanctuaryBrand({ href = '/' }: { href?: string }) {
       className="inline-flex items-center group cursor-pointer text-left shrink-0 min-w-0"
     >
       <span className="font-editorial italic text-xl sm:text-2xl lg:text-[28px] font-medium tracking-[-0.015em] whitespace-nowrap">
-        Salsa <span className="not-italic font-normal text-[#8B4F4F]">Dental</span>
+        Salsa <span className="not-italic font-normal text-[#8B4F4F] dark:text-[#E5A6A6]">Dental</span>
       </span>
     </Link>
   )
@@ -198,7 +136,7 @@ export function ThemeToggle({ theme }: { theme: ThemeTokens }) {
       onClick={toggle}
       aria-label={darkMode ? 'Aktifkan Mode Terang' : 'Aktifkan Mode Gelap'}
       title={darkMode ? 'Mode Terang' : 'Mode Gelap'}
-      className={`w-10 h-10 sm:w-9 sm:h-9 rounded-full border inline-flex items-center justify-center transition-all duration-300 hover:border-[#D08080] hover:scale-105 cursor-pointer shrink-0 ${theme.pillSurface}`}
+      className={`w-10 h-10 sm:w-9 sm:h-9 rounded-full border inline-flex items-center justify-center transition-colors duration-150 hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] cursor-pointer shrink-0 ${theme.pillSurface}`}
     >
       {darkMode ? (
         <Sun className="w-4 h-4 text-[#E5A6A6]" />
@@ -340,13 +278,13 @@ export function WhatsAppHelpFab({
         <div className={`mb-3 w-[min(20rem,calc(100vw-2.5rem))] sm:w-80 rounded-3xl border p-5 ${theme.solidPanel}`}>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <span className="text-xs font-medium text-[#D08080]">WhatsApp Clinic</span>
+              <span className="text-xs font-medium text-[#8B4F4F] dark:text-[#E5A6A6]">WhatsApp Klinik</span>
               <h3 className="mt-0.5 text-lg font-semibold">Bantuan Resepsionis</h3>
             </div>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#D08080]/15 text-[#D08080] hover:bg-[#D08080] hover:text-white transition-colors cursor-pointer"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#8B4F4F]/10 text-[#8B4F4F] hover:bg-[#8B4F4F] hover:text-white dark:bg-[#E5A6A6]/15 dark:text-[#E5A6A6] dark:hover:bg-[#E5A6A6] dark:hover:text-[#120E0F] transition-colors cursor-pointer"
               aria-label="Tutup bantuan"
             >
               <X className="w-4 h-4" />
@@ -360,7 +298,7 @@ export function WhatsAppHelpFab({
 
           <div className={`mt-3.5 px-3.5 py-2.5 rounded-2xl border flex items-center justify-between ${theme.inputBg}`}>
             <div className="flex items-center gap-2 text-xs font-medium tabular-nums">
-              <Phone className="w-3.5 h-3.5 text-[#D08080]" />
+              <Phone className="w-3.5 h-3.5 text-[#8B4F4F] dark:text-[#E5A6A6]" />
               <span>{WA_DISPLAY}</span>
             </div>
             <button
@@ -370,11 +308,11 @@ export function WhatsAppHelpFab({
                 setCopiedWa(true)
                 setTimeout(() => setCopiedWa(false), 1800)
               }}
-              className="min-h-11 px-2 text-xs font-medium text-[#D08080] inline-flex items-center gap-1 cursor-pointer"
+              className="min-h-11 px-2 text-xs font-medium text-[#8B4F4F] dark:text-[#E5A6A6] inline-flex items-center gap-1 cursor-pointer"
             >
               {copiedWa ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-500" />
+                  <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                   <span>Tersalin</span>
                 </>
               ) : (
@@ -390,7 +328,7 @@ export function WhatsAppHelpFab({
             href={WA_LINK}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-3.5 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-gradient-to-r from-[#D08080] to-[#8B4F4F] text-white text-xs font-medium hover:opacity-95 transition-opacity"
+            className="mt-3.5 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#8B4F4F] hover:bg-[#7A4343] text-white dark:bg-[#E5A6A6] dark:hover:bg-[#ECB8B8] dark:text-[#120E0F] text-xs font-medium transition-colors"
           >
             <MessageCircle className="w-3.5 h-3.5" />
             <span>Chat WhatsApp Sekarang</span>
@@ -403,9 +341,9 @@ export function WhatsAppHelpFab({
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className={`inline-flex min-h-11 items-center gap-2.5 px-4 sm:px-5 py-3 rounded-full border text-xs font-medium tracking-[0.02em] transition-all hover:border-[#D08080] cursor-pointer ${theme.pillSurface}`}
+        className={`inline-flex min-h-11 items-center gap-2.5 px-4 sm:px-5 py-3 rounded-full border text-xs font-medium tracking-[0.02em] transition-colors hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] cursor-pointer ${theme.pillSurface}`}
       >
-        <MessageCircle className="w-4 h-4 text-[#D08080]" />
+        <MessageCircle className="w-4 h-4 text-[#8B4F4F] dark:text-[#E5A6A6]" />
         <span>Butuh Bantuan?</span>
       </button>
     </div>

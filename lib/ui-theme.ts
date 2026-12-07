@@ -6,7 +6,7 @@ export const FAQ_ITEMS = [
     num: '01',
     question: 'Bagaimana cara mendapatkan kode token untuk memantau antrean?',
     answer:
-      'Setelah pendaftaran Anda dicatat oleh staf klinik, sistem menerbitkan kode akses unik 6 karakter (contoh: E4ZEQW). Klik "Ambil Antrian Sekarang" lalu masukkan kode tersebut untuk memantau posisi antrean secara langsung.',
+      'Setelah pendaftaran Anda dicatat oleh staf klinik, sistem menerbitkan kode akses unik 6 karakter (contoh: E4ZEQW). Klik "Pantau Antrean Anda" lalu masukkan kode tersebut untuk memantau posisi antrean secara langsung.',
   },
   {
     num: '02',
@@ -24,7 +24,7 @@ export const FAQ_ITEMS = [
     num: '04',
     question: 'Seperti apa standar sterilisasi dan kenyamanan di Salsabila Dental Clinic?',
     answer:
-      'Setiap instrumen melalui protokol sterilisasi klinis penuh antar-pasien, dipadukan tata ruang tenang bernuansa Dusty Rose untuk meredakan rasa cemas sebelum perawatan.',
+      'Setiap instrumen melalui protokol sterilisasi klinis penuh antar-pasien, dipadukan tata ruang yang tenang dan nyaman sebelum perawatan.',
   },
 ]
 
@@ -36,36 +36,34 @@ export function getTheme(darkMode: boolean) {
         bg: 'bg-[#120E0F]',
         text: 'text-[#F6EFEA]',
         textMuted: 'text-[#C2AEB0]',
-        textSubtle: 'text-[#8C7577]',
+        textSubtle: 'text-[#A69092]',
         hairline: 'border-[#F6EFEA]/[0.09]',
         divideHairline: 'divide-[#F6EFEA]/[0.09]',
         roseAccent: 'text-[#E5A6A6]',
-        roseLabel: 'text-[#D08080]',
-        elevatedCard:
-          'bg-gradient-to-b from-[#21181B] to-[#171113] border-[#F6EFEA]/[0.11] shadow-[0_18px_40px_-16px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.06)]',
-        pillSurface:
-          'bg-[#1D1518] border-[#D08080]/30 text-[#F6EFEA] shadow-[0_6px_18px_-8px_rgba(0,0,0,0.6)]',
+        roseLabel: 'text-[#E09898]',
+        elevatedCard: 'bg-[#1A1416] border-[#F6EFEA]/[0.1] shadow-none',
+        pillSurface: 'bg-[#1D1618] border-[#F6EFEA]/[0.12] text-[#F6EFEA]',
         solidPanel:
-          'bg-[#1C1417] border-[#D08080]/35 text-[#F6EFEA] shadow-[0_24px_60px_-15px_rgba(0,0,0,0.85)]',
-        inputBg: 'bg-[#140F11] border-[#D08080]/35 text-[#F6EFEA]',
+          'bg-[#1C1517] border-[#F6EFEA]/[0.12] text-[#F6EFEA] shadow-[0_24px_48px_-12px_rgba(0,0,0,0.7)]',
+        inputBg: 'bg-[#151012] border-[#F6EFEA]/[0.16] text-[#F6EFEA]',
         isDark: true,
       }
     : {
         bg: 'bg-[#FAF7F5]',
         text: 'text-[#221A1B]',
         textMuted: 'text-[#6A5557]',
-        textSubtle: 'text-[#968082]',
+        textSubtle: 'text-[#756163]',
         hairline: 'border-[#221A1B]/[0.08]',
         divideHairline: 'divide-[#221A1B]/[0.08]',
         roseAccent: 'text-[#8B4F4F]',
-        roseLabel: 'text-[#B86868]',
+        roseLabel: 'text-[#9A5555]',
         elevatedCard:
-          'bg-gradient-to-b from-white to-[#FDF8F7] border-[#D08080]/22 shadow-[0_16px_36px_-16px_rgba(139,79,79,0.16),inset_0_1px_0_rgba(255,255,255,0.95)]',
+          'bg-[#FFFDFC] border-[#221A1B]/[0.09] shadow-[0_2px_10px_-4px_rgba(34,26,27,0.06)]',
         pillSurface:
-          'bg-white border-[#D08080]/35 text-[#221A1B] shadow-[0_6px_18px_-8px_rgba(139,79,79,0.14)]',
+          'bg-white border-[#221A1B]/[0.12] text-[#221A1B] shadow-[0_1px_2px_rgba(34,26,27,0.05)]',
         solidPanel:
-          'bg-[#FFFDFC] border-[#D08080]/40 text-[#221A1B] shadow-[0_24px_60px_-15px_rgba(95,48,48,0.28)]',
-        inputBg: 'bg-[#FFFDFC] border-[#D08080]/40 text-[#221A1B]',
+          'bg-[#FFFDFC] border-[#221A1B]/[0.12] text-[#221A1B] shadow-[0_16px_40px_-12px_rgba(34,26,27,0.16)]',
+        inputBg: 'bg-[#FFFDFC] border-[#221A1B]/[0.16] text-[#221A1B]',
         isDark: false,
       }
 }

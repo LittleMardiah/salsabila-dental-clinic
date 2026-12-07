@@ -123,8 +123,8 @@ export default function PasienMasukPage() {
   return (
     <PatientAuthShell
       eyebrow="Akses Pasien"
-      title="Selamat Datang"
-      subtitle="Masuk ke portal pasien dengan email atau nomor WhatsApp terdaftar."
+      title="Masuk Portal Pasien"
+      subtitle="Masuk menggunakan email atau nomor WhatsApp yang terdaftar di klinik."
       backHref="/"
       backLabel="Beranda klinik"
       footer={
@@ -139,10 +139,10 @@ export default function PasienMasukPage() {
       {demoEnabled && (historyDemo || newDemo) ? (
         <div className="mb-5 space-y-2.5 rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] p-3.5 sm:p-4">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--pp-muted)]">
+            <p className="text-xs font-medium text-[var(--pp-muted)]">
               Isi cepat akun demo
             </p>
-            <span className="text-[10px] text-[var(--pp-muted)]">Langsung masuk</span>
+            <span className="text-xs text-[var(--pp-muted)]">Langsung masuk</span>
           </div>
           <div className="grid grid-cols-2 gap-2">
             {historyDemo ? (
@@ -151,12 +151,12 @@ export default function PasienMasukPage() {
                 onClick={() => enterDemo('history')}
                 disabled={demoLoading !== null}
                 aria-busy={demoLoading === 'history'}
-                className="tactile rounded-xl bg-[var(--pp-accent-soft)] p-2.5 text-left transition-opacity disabled:opacity-60"
+                className="rounded-xl bg-[var(--pp-accent-soft)] p-2.5 text-left transition-opacity disabled:opacity-60"
               >
-                <p className="text-[11px] font-semibold text-[var(--pp-accent)]">
+                <p className="text-xs font-semibold text-[var(--pp-accent)]">
                   {demoLoading === 'history' ? 'Menyiapkan...' : historyDemo.name}
                 </p>
-                <p className="text-[10px] text-[var(--pp-secondary)]">EMR + Jadwal</p>
+                <p className="text-xs text-[var(--pp-secondary)]">Rekam Medis &amp; Jadwal</p>
               </button>
             ) : null}
             {newDemo ? (
@@ -165,16 +165,16 @@ export default function PasienMasukPage() {
                 onClick={() => enterDemo('new')}
                 disabled={demoLoading !== null}
                 aria-busy={demoLoading === 'new'}
-                className="tactile rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] p-2.5 text-left transition-opacity disabled:opacity-60"
+                className="rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] p-2.5 text-left transition-opacity disabled:opacity-60"
               >
-                <p className="text-[11px] font-semibold text-[var(--pp-text)]">
+                <p className="text-xs font-semibold text-[var(--pp-text)]">
                   {demoLoading === 'new' ? 'Menyiapkan...' : newDemo.name}
                 </p>
-                <p className="text-[10px] text-[var(--pp-secondary)]">Pasien Baru</p>
+                <p className="text-xs text-[var(--pp-secondary)]">Pasien Baru</p>
               </button>
             ) : null}
           </div>
-          <p className="text-[10px] leading-relaxed text-[var(--pp-muted)]">
+          <p className="text-xs leading-relaxed text-[var(--pp-muted)]">
             Sandi demo: <span className="font-mono-tech">{(historyDemo || newDemo)?.password}</span> · akun uji coba, data contoh
           </p>
         </div>
@@ -182,7 +182,7 @@ export default function PasienMasukPage() {
 
       <form onSubmit={submit} className="space-y-4">
         <div className="space-y-1.5">
-          <label htmlFor="patient-identifier" className="text-[11px] font-medium text-[var(--pp-secondary)]">
+          <label htmlFor="patient-identifier" className="text-xs font-medium text-[var(--pp-secondary)]">
             Email atau No. WhatsApp
           </label>
           <input
@@ -203,12 +203,12 @@ export default function PasienMasukPage() {
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <label htmlFor="patient-password" className="text-[11px] font-medium text-[var(--pp-secondary)]">
+            <label htmlFor="patient-password" className="text-xs font-medium text-[var(--pp-secondary)]">
               Kata Sandi
             </label>
             <Link
               href="/pasien/lupa-sandi"
-              className="text-[11px] font-medium text-[var(--pp-accent)] hover:underline"
+              className="text-xs font-medium text-[var(--pp-accent)] hover:underline"
             >
               Lupa sandi?
             </Link>
@@ -242,7 +242,7 @@ export default function PasienMasukPage() {
           <p
             role="alert"
             aria-live="polite"
-            className="rounded-xl bg-rose-500/10 px-3 py-2 text-[11px] font-medium leading-relaxed text-rose-500"
+            className="rounded-xl bg-rose-500/10 px-3 py-2 text-[11px] font-medium leading-relaxed text-rose-700 dark:text-rose-300"
           >
             {error}
           </p>
@@ -251,16 +251,15 @@ export default function PasienMasukPage() {
         <button
           type="submit"
           disabled={loading || demoLoading !== null}
-          className="pp-accent-btn tactile inline-flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-xs font-semibold tracking-wide disabled:cursor-not-allowed disabled:opacity-60"
+          className="pp-accent-btn inline-flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
           {loading ? 'Memeriksa akun...' : 'Masuk ke Portal'}
         </button>
       </form>
 
-      <p className="mt-5 text-center text-[10px] leading-relaxed text-[var(--pp-muted)]">
-        Sesi pasien terpisah dari akun Admin klinik. Tidak ada data keuangan atau audit yang ditampilkan di
-        portal ini.
+      <p className="mt-5 text-center text-xs leading-relaxed text-[var(--pp-muted)]">
+        Data medis Anda dilindungi dan hanya dapat diakses menggunakan akun pasien ini.
       </p>
     </PatientAuthShell>
   )

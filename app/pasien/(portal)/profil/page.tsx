@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation'
 import {
   Check,
   Copy,
-  Download,
   Loader2,
   LogOut,
   ShieldCheck,
@@ -177,7 +176,7 @@ export default function PasienProfilPage() {
   return (
     <div className="pp-reveal space-y-6 px-6 py-5 md:px-0 md:py-8 lg:space-y-8">
       <div className="space-y-1">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--pp-accent)]">
+        <p className="text-xs font-medium text-[var(--pp-accent)]">
           Identitas Pasien
         </p>
         <h1 className="font-editorial text-[30px] font-semibold leading-none tracking-tight text-[var(--pp-text)] md:text-[40px]">
@@ -186,17 +185,17 @@ export default function PasienProfilPage() {
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.2fr)] xl:items-start">
-      <section className="pp-card space-y-4 rounded-[28px] p-5 md:p-6 xl:col-start-1 xl:row-start-1">
+      <section className="pp-card space-y-4 rounded-[26px] p-5 md:p-6 xl:col-start-1 xl:row-start-1">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--pp-muted)]">
-              Identitas Klinik
+            <p className="text-xs font-medium text-[var(--pp-muted)]">
+              Identitas klinik
             </p>
             <h2 className="mt-0.5 font-editorial text-2xl font-semibold text-[var(--pp-text)]">
               {patient?.name || 'Pasien'}
             </h2>
           </div>
-          <span className="rounded-full bg-[var(--pp-accent-soft)] px-2.5 py-1 text-[10px] font-semibold text-[var(--pp-accent)]">
+          <span className="rounded-full bg-[var(--pp-accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--pp-accent)]">
             Terdaftar
           </span>
         </div>
@@ -204,23 +203,23 @@ export default function PasienProfilPage() {
         <div className="space-y-2 rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] p-3.5">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="text-[10px] text-[var(--pp-secondary)]">Nomor Rekam Medis (No. RM)</p>
-              <p className="mt-0.5 font-mono-tech text-base font-semibold tracking-wider text-[var(--pp-accent)]">
+              <p className="text-xs text-[var(--pp-secondary)]">Nomor Rekam Medis (No. RM)</p>
+              <p className="mt-0.5 font-mono-tech text-base font-semibold tracking-wider tabular-nums text-[var(--pp-accent)]">
                 {patient?.noRm || 'Belum diterbitkan'}
               </p>
             </div>
             <button
               type="button"
               onClick={copyRm}
-              className="tactile inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] px-3 py-2 text-[11px] font-semibold text-[var(--pp-text)]"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] px-3 py-2 text-xs font-semibold text-[var(--pp-text)] transition-colors hover:border-[var(--pp-accent)]"
             >
               <Copy className="h-3.5 w-3.5" />
               Salin No. RM
             </button>
           </div>
-          <p className="border-t border-[var(--pp-hairline)] pt-2 text-[11px] leading-relaxed text-[var(--pp-secondary)]">
+          <p className="border-t border-[var(--pp-hairline)] pt-2 text-xs leading-relaxed text-[var(--pp-secondary)]">
             Nomor identitas unik pasien di klinik untuk verifikasi cepat di meja pendaftaran dan pencocokan
-            seluruh riwayat perawatan Anda. Nomor ini sama dengan yang tampil di Dashboard Admin.
+            seluruh riwayat perawatan Anda.
           </p>
         </div>
       </section>
@@ -243,7 +242,7 @@ export default function PasienProfilPage() {
         {editing ? (
           <form onSubmit={save} className="space-y-3">
             <div className="space-y-1">
-              <label htmlFor="pf-name" className="text-[10px] font-medium text-[var(--pp-secondary)]">
+              <label htmlFor="pf-name" className="text-xs font-medium text-[var(--pp-secondary)]">
                 Nama Lengkap
               </label>
               <input
@@ -255,7 +254,7 @@ export default function PasienProfilPage() {
               />
             </div>
             <div className="space-y-1">
-              <label htmlFor="pf-birth" className="text-[10px] font-medium text-[var(--pp-secondary)]">
+              <label htmlFor="pf-birth" className="text-xs font-medium text-[var(--pp-secondary)]">
                 Tanggal Lahir
               </label>
               <input
@@ -267,7 +266,7 @@ export default function PasienProfilPage() {
               />
             </div>
             <div className="space-y-1">
-              <label htmlFor="pf-phone" className="text-[10px] font-medium text-[var(--pp-secondary)]">
+              <label htmlFor="pf-phone" className="text-xs font-medium text-[var(--pp-secondary)]">
                 No. WhatsApp
               </label>
               <input
@@ -280,7 +279,7 @@ export default function PasienProfilPage() {
               />
             </div>
             <div className="space-y-1">
-              <label htmlFor="pf-email" className="text-[10px] font-medium text-[var(--pp-secondary)]">
+              <label htmlFor="pf-email" className="text-xs font-medium text-[var(--pp-secondary)]">
                 Email
               </label>
               <input
@@ -293,7 +292,7 @@ export default function PasienProfilPage() {
               />
             </div>
             <div className="space-y-1">
-              <label htmlFor="pf-allergy" className="text-[10px] font-medium text-[var(--pp-secondary)]">
+              <label htmlFor="pf-allergy" className="text-xs font-medium text-[var(--pp-secondary)]">
                 Catatan Alergi
               </label>
               <input
@@ -306,7 +305,7 @@ export default function PasienProfilPage() {
             </div>
 
             {error ? (
-              <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-[11px] font-medium text-rose-500">
+              <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-[11px] font-medium text-rose-700 dark:text-rose-300">
                 {error}
               </p>
             ) : null}
@@ -314,7 +313,7 @@ export default function PasienProfilPage() {
             <button
               type="submit"
               disabled={saving}
-              className="pp-accent-btn tactile inline-flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold disabled:opacity-60"
+              className="pp-accent-btn inline-flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold disabled:opacity-60"
             >
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
               {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
@@ -330,8 +329,8 @@ export default function PasienProfilPage() {
               ['Catatan Alergi', patient?.allergies || 'Belum ada catatan alergi'],
             ].map(([label, value]) => (
               <div key={label} className="flex justify-between gap-4 py-2.5 text-xs">
-                <span className="text-[var(--pp-secondary)]">{label}</span>
-                <span className="max-w-[190px] truncate text-right font-medium text-[var(--pp-text)]">
+                <span className="shrink-0 text-[var(--pp-secondary)]">{label}</span>
+                <span className="min-w-0 break-words text-right font-medium tabular-nums text-[var(--pp-text)]">
                   {value || '-'}
                 </span>
               </div>
@@ -343,7 +342,7 @@ export default function PasienProfilPage() {
       <section className="pp-card flex items-center justify-between gap-3 rounded-2xl p-4 xl:col-start-1 xl:row-start-2">
         <div>
           <p className="text-xs font-semibold text-[var(--pp-text)]">Tema Tampilan</p>
-          <p className="text-[11px] text-[var(--pp-secondary)]">Nyaman untuk mata, siang maupun malam</p>
+          <p className="text-xs text-[var(--pp-secondary)]">Pilih mode terang atau gelap sesuai kenyamanan Anda</p>
         </div>
         <PatientThemeButton />
       </section>
@@ -351,36 +350,36 @@ export default function PasienProfilPage() {
       <section className="pp-card flex items-center justify-between gap-3 rounded-2xl p-4 xl:col-start-1 xl:row-start-3">
         <div>
           <p className="text-xs font-semibold text-[var(--pp-text)]">Pasang ke Layar Utama HP</p>
-          <p className="text-[11px] text-[var(--pp-secondary)]">
-            {standalone ? 'Terpasang di layar utama HP Anda' : 'Akses instan tanpa membuka browser'}
+          <p className="text-xs text-[var(--pp-secondary)]">
+            {standalone ? 'Terpasang di layar utama HP Anda' : 'Buka lebih cepat langsung dari layar utama'}
           </p>
         </div>
         <button
           type="button"
           onClick={installApp}
-          className={`tactile shrink-0 rounded-xl px-3.5 py-2 text-[11px] font-semibold ${
+          className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold ${
             standalone
-              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
               : 'pp-accent-btn'
           }`}
         >
-          {standalone ? 'Terpasang ✓' : 'Pasang PWA'}
+          {standalone ? 'Terpasang' : 'Pasang Aplikasi'}
         </button>
       </section>
 
-      <section className="rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] p-4 text-[11px] leading-relaxed text-[var(--pp-secondary)] xl:col-start-1 xl:row-start-4">
+      <section className="rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] p-4 text-xs leading-relaxed text-[var(--pp-secondary)] xl:col-start-1 xl:row-start-4">
         <p className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--pp-text)]">
           <ShieldCheck className="h-3.5 w-3.5 text-[var(--pp-accent)]" />
           Privasi data klinis
         </p>
-        Portal ini hanya menampilkan rekam medis milik akun yang sedang masuk. Data keuangan, audit, dan
-        pengaturan internal Admin tidak pernah dikirim ke perangkat pasien.
+        Portal ini hanya menampilkan rekam medis milik akun yang sedang masuk. Data pribadi dan riwayat
+        perawatan Anda dijaga kerahasiaannya.
       </section>
 
       <button
         type="button"
         onClick={logout}
-        className="tactile flex w-full items-center justify-center gap-2 rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] py-3 text-xs font-semibold text-rose-500 xl:col-start-1 xl:row-start-5"
+        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] py-3 text-xs font-semibold text-rose-700 transition-colors hover:border-rose-500/40 dark:text-rose-300 xl:col-start-1 xl:row-start-5"
       >
         <LogOut className="h-4 w-4" />
         Keluar Akun
@@ -398,8 +397,8 @@ export default function PasienProfilPage() {
           <div className="pp-sheet-safe relative w-full max-w-[480px] space-y-4 rounded-t-[30px] border-t border-[var(--pp-hairline)] bg-[var(--pp-elevated)] p-6 shadow-2xl sm:rounded-[30px] sm:border">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--pp-accent)]">
-                  Instalasi PWA
+                <p className="text-xs font-medium text-[var(--pp-accent)]">
+                  Aplikasi Layar Utama
                 </p>
                 <h3 className="font-editorial text-2xl font-semibold text-[var(--pp-text)]">
                   Pasang Salsa Dental
@@ -424,16 +423,16 @@ export default function PasienProfilPage() {
                 di kanan atas lalu pilih <em>Install App / Tambahkan ke Layar Utama</em>.
               </p>
             </div>
-            <div className="flex items-center gap-2 rounded-xl bg-[var(--pp-soft)] px-3 py-2 text-[10px] text-[var(--pp-secondary)]">
+            <div className="flex items-center gap-2 rounded-xl bg-[var(--pp-soft)] px-3 py-2 text-xs text-[var(--pp-secondary)]">
               <Smartphone className="h-3.5 w-3.5 text-[var(--pp-accent)]" />
-              Portal tetap ringan di Vercel — tanpa server tambahan.
+              Akses antrean dan rekam medis lebih cepat langsung dari layar utama ponsel Anda.
             </div>
             <button
               type="button"
               onClick={() => setInstallSheet(false)}
               className="pp-accent-btn inline-flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-xs font-semibold"
             >
-              <Download className="h-4 w-4" />
+              <Check className="h-4 w-4" />
               Mengerti
             </button>
           </div>

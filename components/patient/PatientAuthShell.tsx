@@ -17,15 +17,15 @@ type PatientAuthShellProps = {
 const HIGHLIGHTS = [
   {
     icon: FileText,
-    text: 'Rekam medis read-only dengan peta gigi FDI 32 gigi.',
+    text: 'Riwayat perawatan dan peta kondisi 32 gigi tersimpan rapi.',
   },
   {
     icon: CalendarDays,
-    text: 'Antrean dan jadwal kontrol tersinkron dari dashboard Admin.',
+    text: 'Antrean harian dan jadwal kontrol diperbarui langsung dari klinik.',
   },
   {
     icon: ShieldCheck,
-    text: 'Sesi pasien terpisah dari akun Admin dan data keuangan klinik.',
+    text: 'Privasi akun dan data medis Anda terjaga aman.',
   },
 ]
 
@@ -45,9 +45,9 @@ export default function PatientAuthShell({ eyebrow, title, subtitle, backHref, b
           <div className="pp-reveal space-y-6">
             <div className="h-[1.5px] w-12 bg-[var(--pp-accent)]" />
             <div className="space-y-3">
-              <p className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--pp-accent)]">Ruang Pasien Salsa Dental</p>
+              <p className="text-xs font-medium text-[var(--pp-accent)]">Ruang Pasien Salsa Dental</p>
               <h2 className="font-editorial text-[40px] font-semibold leading-[1.08] tracking-tight text-[var(--pp-text)]">
-                Ketenangan dalam setiap <span className="font-normal italic text-[var(--pp-accent)]">kunjungan.</span>
+                Riwayat perawatan gigi dalam satu <span className="font-normal italic text-[var(--pp-accent)]">genggaman</span>
               </h2>
               <p className="max-w-[380px] text-xs leading-relaxed text-[var(--pp-secondary)]">
                 Pantau antrean, buka riwayat perawatan, dan siapkan kontrol berikutnya — tanpa perlu menghubungi klinik untuk hal yang bisa Anda lihat sendiri.
@@ -58,7 +58,7 @@ export default function PatientAuthShell({ eyebrow, title, subtitle, backHref, b
               {HIGHLIGHTS.map((item) => {
                 const Icon = item.icon
                 return (
-                  <li key={item.text} className="flex items-start gap-3 text-[11px] leading-relaxed text-[var(--pp-secondary)]">
+                  <li key={item.text} className="flex items-start gap-3 text-xs leading-relaxed text-[var(--pp-secondary)]">
                     <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--pp-accent-soft)] text-[var(--pp-accent)]">
                       <Icon className="h-3.5 w-3.5" />
                     </span>
@@ -69,7 +69,7 @@ export default function PatientAuthShell({ eyebrow, title, subtitle, backHref, b
             </ul>
           </div>
 
-          <p className="text-[10px] leading-relaxed text-[var(--pp-muted)]">Salsabila Dental Clinic · Portal Pasien PWA</p>
+          <p className="text-xs leading-relaxed text-[var(--pp-muted)]">Salsabila Dental Clinic · Portal Pasien</p>
         </aside>
 
         <div className="flex min-h-[calc(100dvh-4rem)] w-full flex-col lg:min-h-0 lg:flex-1 lg:py-8">
@@ -88,7 +88,7 @@ export default function PatientAuthShell({ eyebrow, title, subtitle, backHref, b
           <div className="w-full lg:my-auto">
             <div className="pp-reveal w-full max-w-lg lg:mx-0 lg:max-w-[452px] lg:rounded-[30px] lg:border lg:border-[var(--pp-hairline)] lg:bg-[var(--pp-elevated)] lg:p-8 lg:shadow-[var(--pp-shadow)]">
               <div className="mb-5 space-y-1.5 lg:mb-6">
-                <p className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--pp-accent)]">{eyebrow}</p>
+                <p className="text-xs font-medium text-[var(--pp-accent)]">{eyebrow}</p>
                 <h1 className="font-editorial text-[32px] font-semibold leading-tight tracking-tight text-[var(--pp-text)] lg:text-[34px]">{title}</h1>
                 <p className="text-xs leading-relaxed text-[var(--pp-secondary)]">{subtitle}</p>
               </div>

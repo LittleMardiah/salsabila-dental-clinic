@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { KeyRound, Loader2, ShieldCheck } from 'lucide-react'
+import { Eye, EyeOff, KeyRound, Loader2, ShieldCheck } from 'lucide-react'
 import PatientAuthShell from '@/components/patient/PatientAuthShell'
 import PasswordStrength from '@/components/patient/PasswordStrength'
 import { isPasswordAcceptable } from '@/lib/password-policy'
@@ -15,6 +15,7 @@ export default function PasienLupaSandiPage() {
   const [otp, setOtp] = useState('')
   const [resetTicket, setResetTicket] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [demoOtp, setDemoOtp] = useState('')
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
@@ -83,7 +84,7 @@ export default function PasienLupaSandiPage() {
   const savePassword = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!isPasswordAcceptable(password)) {
-      setError('Kata sandi belum cukup kuat. Ikuti checklist keamanan.')
+      setError('Kata sandi belum cukup kuat. Ikuti panduan keamanan di bawah kolom kata sandi.')
       return
     }
     setError('')
@@ -130,7 +131,7 @@ export default function PasienLupaSandiPage() {
           className="space-y-4"
         >
           <div className="space-y-1.5">
-            <label htmlFor="forgot-identifier" className="text-[11px] font-medium text-[var(--pp-secondary)]">
+            <label htmlFor="forgot-identifier" className="text-xs font-medium text-[var(--pp-secondary)]">
               Email atau No. WhatsApp
             </label>
             <input
@@ -148,7 +149,7 @@ export default function PasienLupaSandiPage() {
           </div>
 
           {error ? (
-            <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-[11px] font-medium text-rose-500">
+            <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-[11px] font-medium text-rose-700 dark:text-rose-300">
               {error}
             </p>
           ) : null}
@@ -156,7 +157,7 @@ export default function PasienLupaSandiPage() {
           <button
             type="submit"
             disabled={loading}
-            className="pp-accent-btn tactile inline-flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-xs font-semibold disabled:opacity-60"
+            className="pp-accent-btn inline-flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-xs font-semibold disabled:opacity-60"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
             {loading ? 'Menyiapkan kode...' : 'Kirim Kode OTP'}
@@ -172,7 +173,7 @@ export default function PasienLupaSandiPage() {
           {!resetTicket ? (
             <form onSubmit={verifyOtp} className="space-y-4">
               <div className="space-y-1.5">
-                <label htmlFor="forgot-otp" className="text-[11px] font-medium text-[var(--pp-secondary)]">
+                <label htmlFor="forgot-otp" className="text-xs font-medium text-[var(--pp-secondary)]">
                   Kode OTP 6-Digit
                 </label>
                 <input
@@ -188,19 +189,19 @@ export default function PasienLupaSandiPage() {
                   }}
                   placeholder="••••••"
                   required
-                  className="pp-input w-full rounded-2xl px-4 py-3 text-center font-mono-tech text-lg tracking-[0.4em]"
+                  className="pp-input w-full rounded-2xl px-4 py-3 text-center font-mono-tech tabular-nums text-lg tracking-[0.4em]"
                 />
               </div>
 
               {demoOtp ? (
-                <div className="rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] px-3 py-2.5 text-[11px] leading-relaxed text-[var(--pp-secondary)]">
+                <div className="rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] px-3 py-2.5 text-xs leading-relaxed text-[var(--pp-secondary)]">
                   Mode uji coba (email belum terhubung): kode OTP Anda{' '}
-                  <strong className="font-mono-tech tracking-[0.18em] text-[var(--pp-accent)]">{demoOtp}</strong>
+                  <strong className="font-mono-tech tabular-nums tracking-[0.18em] text-[var(--pp-accent)]">{demoOtp}</strong>
                 </div>
               ) : null}
 
               {error ? (
-                <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-[11px] font-medium text-rose-500">
+                <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-[11px] font-medium text-rose-700 dark:text-rose-300">
                   {error}
                 </p>
               ) : null}
@@ -213,7 +214,7 @@ export default function PasienLupaSandiPage() {
               <button
                 type="submit"
                 disabled={loading || otp.length !== 6}
-                className="pp-accent-btn tactile inline-flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-xs font-semibold disabled:opacity-60"
+                className="pp-accent-btn inline-flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-xs font-semibold disabled:opacity-60"
               >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
                 {loading ? 'Memverifikasi...' : 'Verifikasi Kode'}
@@ -231,28 +232,38 @@ export default function PasienLupaSandiPage() {
           ) : (
             <form onSubmit={savePassword} className="space-y-3">
               <div className="space-y-1.5">
-                <label htmlFor="forgot-password" className="text-[11px] font-medium text-[var(--pp-secondary)]">
+                <label htmlFor="forgot-password" className="text-xs font-medium text-[var(--pp-secondary)]">
                   Kata Sandi Baru
                 </label>
-                <input
-                  id="forgot-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value)
-                    setError('')
-                  }}
-                  placeholder="Masukkan kata sandi baru"
-                  required
-                  className="pp-input w-full rounded-2xl px-4 py-3 text-xs"
-                />
+                <div className="relative">
+                  <input
+                    id="forgot-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value)
+                      setError('')
+                    }}
+                    placeholder="Masukkan kata sandi baru"
+                    required
+                    className="pp-input w-full rounded-2xl px-4 py-3 pr-11 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((value) => !value)}
+                    aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-2 text-[var(--pp-muted)] hover:text-[var(--pp-text)]"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
 
               <PasswordStrength value={password} />
 
               {error ? (
-                <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-[11px] font-medium text-rose-500">
+                <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-[11px] font-medium text-rose-700 dark:text-rose-300">
                   {error}
                 </p>
               ) : null}
@@ -260,7 +271,7 @@ export default function PasienLupaSandiPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="pp-accent-btn tactile inline-flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-xs font-semibold disabled:opacity-60"
+                className="pp-accent-btn inline-flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-xs font-semibold disabled:opacity-60"
               >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
                 {loading ? 'Menyimpan...' : 'Simpan Kata Sandi'}
@@ -283,7 +294,7 @@ export default function PasienLupaSandiPage() {
         </div>
       )}
 
-      <p className="mt-5 text-center text-[10px] leading-relaxed text-[var(--pp-muted)]">
+      <p className="mt-5 text-center text-xs leading-relaxed text-[var(--pp-muted)]">
         Butuh bantuan? Hubungi resepsionis klinik di 0813 8753 0407.
       </p>
     </PatientAuthShell>

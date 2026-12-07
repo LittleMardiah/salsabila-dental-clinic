@@ -24,7 +24,7 @@ export function PatientThemeButton({ className = '' }: { className?: string }) {
       onClick={toggle}
       aria-label={darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
       title={darkMode ? 'Mode Terang' : 'Mode Gelap'}
-      className={`tactile inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] text-[var(--pp-text)] transition-colors hover:border-[var(--pp-accent)] ${className}`}
+      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] text-[var(--pp-text)] transition-colors hover:border-[var(--pp-accent)] ${className}`}
     >
       {darkMode ? (
         <Sun className="h-4 w-4 text-[var(--pp-accent)]" />

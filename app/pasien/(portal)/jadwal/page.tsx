@@ -8,7 +8,7 @@ import FollowUpCard from '@/components/patient/FollowUpCard'
 const AFTERCARE = [
   {
     id: 'restorasi',
-    category: 'Restorasi',
+    category: 'Tambal Gigi',
     title: 'Panduan Pasca Tambal Gigi',
     points: [
       'Hindari menggigit makanan keras atau lengket pada sisi tambalan selama 24 jam pertama.',
@@ -18,8 +18,8 @@ const AFTERCARE = [
   },
   {
     id: 'scaling',
-    category: 'Periodonti',
-    title: 'Panduan Pasca Scaling Karang Gigi',
+    category: 'Pembersihan Karang',
+    title: 'Panduan Pasca Pembersihan Karang Gigi',
     points: [
       'Gunakan sikat gigi berbulu lembut dan sikat secara perlahan di area batas gusi.',
       'Berkumur dengan air garam hangat bila gusi terasa sedikit sensitif di hari pertama.',
@@ -28,7 +28,7 @@ const AFTERCARE = [
   },
   {
     id: 'bedah',
-    category: 'Bedah Minor',
+    category: 'Pencabutan Gigi',
     title: 'Panduan Pasca Pencabutan Gigi',
     points: [
       'Gigit kasa steril selama 30–45 menit hingga perdarahan berhenti sepenuhnya.',
@@ -80,7 +80,7 @@ export default function PasienJadwalPage() {
   return (
     <div className="pp-reveal space-y-6 px-6 py-5 md:px-0 md:py-8 lg:space-y-8">
       <div className="space-y-1">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--pp-accent)]">
+        <p className="text-xs font-medium text-[var(--pp-accent)]">
           Sinkronisasi Klinik
         </p>
         <h1 className="font-editorial text-[30px] font-semibold leading-none tracking-tight text-[var(--pp-text)] md:text-[40px]">
@@ -91,25 +91,25 @@ export default function PasienJadwalPage() {
       <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
       <section className="pp-card space-y-4 rounded-[26px] p-5 md:p-6">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--pp-muted)]">
-            Antrean Hari Ini
+          <span className="text-xs font-medium text-[var(--pp-muted)]">
+            Antrean hari ini
           </span>
-          <span className="font-mono-tech text-[10px] text-[var(--pp-accent)]">
-            {clinicOpen ? 'Real-Time' : 'Klinik Tutup'}
+          <span className="text-xs font-medium text-[var(--pp-accent)]">
+            {clinicOpen ? 'Aktif' : 'Klinik Tutup'}
           </span>
         </div>
 
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[11px] text-[var(--pp-secondary)]">Sedang Dilayani</p>
-            <p className="mt-0.5 font-mono-tech text-3xl font-semibold text-[var(--pp-text)]">
+            <p className="text-xs text-[var(--pp-secondary)]">Sedang Dilayani</p>
+            <p className="mt-0.5 font-mono-tech text-3xl font-semibold tabular-nums text-[var(--pp-text)]">
               {clinicOpen ? overview?.servingLabel || '—' : 'Tutup'}
             </p>
           </div>
           <div className="text-right">
-            <p className="text-[11px] text-[var(--pp-secondary)]">Nomor Anda</p>
+            <p className="text-xs text-[var(--pp-secondary)]">Nomor Anda</p>
             <p
-              className={`mt-0.5 font-mono-tech text-3xl font-semibold ${
+              className={`mt-0.5 font-mono-tech text-3xl font-semibold tabular-nums ${
                 queue ? 'text-[var(--pp-accent)]' : 'text-[var(--pp-muted)]'
               }`}
             >
@@ -119,11 +119,11 @@ export default function PasienJadwalPage() {
         </div>
 
         {queue ? (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] p-3 text-[11px] text-[var(--pp-secondary)]">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] p-3 text-xs text-[var(--pp-secondary)]">
             <span>
-              Status: <strong className="text-[var(--pp-text)]">{queue.statusLabel}</strong>
+              Status: <strong className="font-semibold text-[var(--pp-text)]">{queue.statusLabel}</strong>
             </span>
-            <span className="font-mono-tech text-[10px]">
+            <span className="font-mono-tech text-xs tabular-nums">
               {queue.status === 'CALLED' ? 'Silakan menuju ruang periksa' : `Posisi ${queue.position}`}
             </span>
           </div>
@@ -133,7 +133,7 @@ export default function PasienJadwalPage() {
               type="button"
               onClick={takeQueue}
               disabled={taking || !clinicOpen}
-              className="pp-accent-btn tactile inline-flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+              className="pp-accent-btn inline-flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50"
             >
               {taking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
               {taking
@@ -142,15 +142,15 @@ export default function PasienJadwalPage() {
                   ? 'Ambil Nomor Antrean Hari Ini'
                   : 'Klinik Tutup · Antrean Dibuka Saat Buka'}
             </button>
-            <p className="text-[10px] leading-relaxed text-[var(--pp-muted)]">
-              Nomor yang Anda ambil langsung masuk ke daftar antrean Admin klinik. Tidak ada estimasi waktu
+            <p className="text-xs leading-relaxed text-[var(--pp-muted)]">
+              Nomor yang Anda ambil langsung tercatat di meja pendaftaran klinik. Tidak ada estimasi waktu
               tunggu; pantau nomor yang sedang dilayani.
             </p>
           </>
         )}
 
         {error ? (
-          <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-[11px] font-medium text-rose-500">
+          <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-300">
             {error}
           </p>
         ) : null}
@@ -158,10 +158,10 @@ export default function PasienJadwalPage() {
 
       <section className="space-y-2.5">
         <div className="flex items-center justify-between">
-          <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--pp-muted)]">
-            Jadwal Kontrol Berikutnya
+          <h2 className="text-xs font-semibold text-[var(--pp-muted)]">
+            Jadwal kontrol berikutnya
           </h2>
-          <span className="text-[10px] font-medium text-[var(--pp-accent)]">Diatur Admin</span>
+          <span className="text-xs font-medium text-[var(--pp-accent)]">Diatur Klinik</span>
         </div>
         <FollowUpCard
           control={overview?.nextControl || null}
@@ -172,9 +172,9 @@ export default function PasienJadwalPage() {
       </div>
 
       <section className="space-y-2.5 pb-2">
-        <h2 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--pp-muted)]">
+        <h2 className="flex items-center gap-2 text-xs font-semibold text-[var(--pp-muted)]">
           <Stethoscope className="h-3.5 w-3.5" />
-          Panduan Perawatan Pasca-Tindakan
+          Panduan perawatan pasca-tindakan
         </h2>
         <div className="grid gap-2 lg:grid-cols-3 lg:items-start">
           {AFTERCARE.map((guide) => {
@@ -188,7 +188,7 @@ export default function PasienJadwalPage() {
                   className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left"
                 >
                   <div>
-                    <span className="font-mono-tech text-[9px] uppercase tracking-wider text-[var(--pp-accent)]">
+                    <span className="text-xs font-medium text-[var(--pp-accent)]">
                       {guide.category}
                     </span>
                     <p className="text-xs font-semibold text-[var(--pp-text)]">{guide.title}</p>
@@ -200,7 +200,7 @@ export default function PasienJadwalPage() {
                   style={{ gridTemplateRows: isOpen ? '1fr' : '0fr' }}
                 >
                   <div className="overflow-hidden">
-                    <div className="space-y-1.5 border-t border-[var(--pp-hairline)] px-4 pb-3.5 pt-2 text-[11px] leading-relaxed text-[var(--pp-secondary)]">
+                    <div className="space-y-1.5 border-t border-[var(--pp-hairline)] px-4 pb-3.5 pt-2 text-xs leading-relaxed text-[var(--pp-secondary)]">
                       {guide.points.map((point) => (
                         <p key={point}>• {point}</p>
                       ))}

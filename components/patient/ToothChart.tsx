@@ -3,18 +3,32 @@
 import { useMemo, useState } from 'react'
 import type { PortalVisit } from '@/types/patient-portal'
 
-const UPPER = ['18', '17', '16', '15', '14', '13', '12', '11', '21', '22', '23', '24', '25', '26', '27', '28']
-const LOWER = ['48', '47', '46', '45', '44', '43', '42', '41', '31', '32', '33', '34', '35', '36', '37', '38']
+const QUADRANTS = [
+  {
+    jaw: 'Rahang Atas',
+    sides: [
+      { id: 'ur', label: 'Kanan Atas', codes: ['18', '17', '16', '15', '14', '13', '12', '11'] },
+      { id: 'ul', label: 'Kiri Atas', codes: ['21', '22', '23', '24', '25', '26', '27', '28'] },
+    ],
+  },
+  {
+    jaw: 'Rahang Bawah',
+    sides: [
+      { id: 'lr', label: 'Kanan Bawah', codes: ['48', '47', '46', '45', '44', '43', '42', '41'] },
+      { id: 'll', label: 'Kiri Bawah', codes: ['31', '32', '33', '34', '35', '36', '37', '38'] },
+    ],
+  },
+] as const
 
 const POSITION_LABEL: Record<string, string> = {
-  '1': 'Insisivus Sentral',
-  '2': 'Insisivus Lateral',
-  '3': 'Kaninus',
-  '4': 'Premolar Pertama',
-  '5': 'Premolar Kedua',
-  '6': 'Molar Pertama',
-  '7': 'Molar Kedua',
-  '8': 'Molar Ketiga',
+  '1': 'Gigi Seri Tengah',
+  '2': 'Gigi Seri Samping',
+  '3': 'Gigi Taring',
+  '4': 'Geraham Kecil Pertama',
+  '5': 'Geraham Kecil Kedua',
+  '6': 'Geraham Pertama',
+  '7': 'Geraham Kedua',
+  '8': 'Geraham Bungsu',
 }
 
 const QUADRANT_LABEL: Record<string, string> = {
@@ -80,7 +94,7 @@ export default function ToothChart({ visits }: { visits: PortalVisit[] }) {
         onClick={() => setSelected(code)}
         aria-pressed={isSelected}
         aria-label={`Gigi ${code} — ${toothName(code)}${mark ? `, ${mark.label}` : ', sehat'}`}
-        className={`tactile flex h-8 flex-col items-center justify-center rounded-lg font-mono-tech text-[10px] transition-colors duration-200 ${
+        className={`flex h-10 min-h-[40px] w-full flex-col items-center justify-center rounded-xl font-mono-tech text-xs tabular-nums transition-colors duration-150 ${
           isSelected
             ? 'bg-[var(--pp-accent)] font-semibold text-[var(--pp-accent-ink)] shadow-sm'
             : mark
@@ -102,36 +116,52 @@ export default function ToothChart({ visits }: { visits: PortalVisit[] }) {
   return (
     <section className="pp-card space-y-3.5 rounded-[26px] p-4">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold text-[var(--pp-text)]">Odontogram FDI (32 Gigi)</span>
-        <span className="text-[10px] text-[var(--pp-muted)]">Ketuk nomor gigi</span>
+        <span className="text-xs font-semibold text-[var(--pp-text)]">Peta Kondisi Gigi (32 Gigi)</span>
+        <span className="text-xs text-[var(--pp-muted)]">Ketuk nomor gigi</span>
       </div>
 
-      <div className="space-y-1.5">
-        <p className="text-[9px] uppercase tracking-widest text-[var(--pp-muted)]">Rahang Atas (18–11 | 21–28)</p>
-        <div className="grid grid-cols-8 gap-1">{UPPER.map(renderTooth)}</div>
-        <p className="pt-1 text-[9px] uppercase tracking-widest text-[var(--pp-muted)]">
-          Rahang Bawah (48–41 | 31–38)
-        </p>
-        <div className="grid grid-cols-8 gap-1">{LOWER.map(renderTooth)}</div>
+      <div className="space-y-3">
+        {QUADRANTS.map((row, rowIndex) => (
+          <div
+            key={row.jaw}
+            className={rowIndex > 0 ? 'border-t border-[var(--pp-hairline)] pt-3 space-y-2' : 'space-y-2'}
+          >
+            <p className="text-xs font-semibold text-[var(--pp-text)]">{row.jaw}</p>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {row.sides.map((side, sideIndex) => (
+                <div
+                  key={side.id}
+                  className={`rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-bg)] p-2.5 ${
+                    sideIndex === 1 ? 'sm:border-l-[var(--pp-hairline)]' : ''
+                  }`}
+                >
+                  <p className="mb-2 text-xs font-medium text-[var(--pp-muted)]">{side.label}</p>
+                  <div className="grid grid-cols-4 gap-1.5">{side.codes.map(renderTooth)}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
 
       <div className="min-h-[74px] rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] p-3.5 transition-opacity duration-200">
         <div className="flex items-start justify-between gap-2">
-          <span className="text-xs font-semibold text-[var(--pp-text)]">
+          <span className="text-xs font-semibold tabular-nums text-[var(--pp-text)]">
             Gigi #{selected} • {toothName(selected)}
           </span>
-          <span
-            className="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
-            style={
-              active
-                ? { backgroundColor: `${active.color}26`, color: active.color }
-                : { backgroundColor: 'rgba(16,185,129,0.14)', color: '#059669' }
-            }
-          >
-            {active ? active.label : 'Sehat'}
-          </span>
+          {active ? (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] px-2.5 py-0.5 text-xs font-semibold text-[var(--pp-text)]">
+              <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: active.color }} />
+              {active.label}
+            </span>
+          ) : (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              <span className="h-2 w-2 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
+              Sehat
+            </span>
+          )}
         </div>
-        <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--pp-secondary)]">
+        <p className="mt-1.5 text-xs leading-relaxed text-[var(--pp-secondary)]">
           {active
             ? `${active.visit.diagnosa} — ${active.visit.tindakan} (${shortDate(active.visit.createdAt)}). Catatan dokter tersimpan pada riwayat kunjungan di bawah.`
             : 'Tidak ditemukan karies maupun riwayat tindakan klinis pada gigi ini.'}
@@ -144,7 +174,7 @@ export default function ToothChart({ visits }: { visits: PortalVisit[] }) {
             (item) => (
               <span
                 key={item.label}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--pp-hairline)] px-2 py-0.5 text-[9px] text-[var(--pp-secondary)]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--pp-hairline)] px-2.5 py-0.5 text-xs text-[var(--pp-secondary)]"
               >
                 <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: item.color }} />
                 {item.label}

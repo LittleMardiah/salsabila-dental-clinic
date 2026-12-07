@@ -35,7 +35,7 @@ export default function FollowUpCard({ control, patientName, noRm, compact = fal
     return (
       <div className="pp-card space-y-3.5 rounded-[26px] p-5">
         <p className="text-xs leading-relaxed text-[var(--pp-secondary)]">
-          Belum ada jadwal kontrol berikutnya yang ditetapkan oleh Admin klinik untuk Anda.
+          Belum ada jadwal kontrol berikutnya yang ditetapkan oleh klinik untuk Anda.
         </p>
         <a
           href={`${WA_BASE}?text=${encodeURIComponent(
@@ -43,7 +43,7 @@ export default function FollowUpCard({ control, patientName, noRm, compact = fal
           )}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="tactile inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--pp-accent-soft)] px-4 py-2.5 text-xs font-semibold text-[var(--pp-accent)]"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--pp-accent-soft)] px-4 py-2.5 text-xs font-semibold text-[var(--pp-accent)] transition-opacity hover:opacity-90"
         >
           <MessageCircle className="h-4 w-4" />
           Konfirmasi / Ubah via WA
@@ -53,20 +53,20 @@ export default function FollowUpCard({ control, patientName, noRm, compact = fal
   }
 
   const dateLabel = longDate(control.date)
-  const timeLabel = control.preferredTime || 'Jam dikonfirmasi oleh Admin'
+  const timeLabel = control.preferredTime || 'Jam dikonfirmasi oleh klinik'
 
   return (
     <div className="pp-card space-y-3.5 rounded-[26px] p-5">
       <div className="space-y-1">
         <p
-          className={`font-editorial font-semibold leading-snug text-[var(--pp-text)] ${
+          className={`font-editorial font-semibold leading-snug tabular-nums text-[var(--pp-text)] ${
             compact ? 'text-xl' : 'text-2xl'
           }`}
         >
           {dateLabel}
         </p>
-        <p className="font-mono-tech text-xs text-[var(--pp-accent)]">
-          {timeLabel}
+        <p className="text-xs font-medium text-[var(--pp-accent)]">
+          <span className="tabular-nums">{timeLabel}</span>
           {control.doctor ? ` • ${control.doctor}` : ''}
         </p>
       </div>
@@ -85,13 +85,13 @@ export default function FollowUpCard({ control, patientName, noRm, compact = fal
         )}`}
         target="_blank"
         rel="noopener noreferrer"
-        className="pp-accent-btn tactile inline-flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-semibold"
+        className="pp-accent-btn inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold"
       >
         <MessageCircle className="h-4 w-4" />
         Konfirmasi / Ubah via WA
       </a>
 
-      <p className="border-t border-[var(--pp-hairline)] pt-2 text-[11px] leading-relaxed text-[var(--pp-muted)]">
+      <p className="border-t border-[var(--pp-hairline)] pt-2 text-xs leading-relaxed text-[var(--pp-muted)]">
         Jika tidak melakukan konfirmasi atau perubahan melalui WhatsApp, jadwal dianggap sesuai rencana awal
         dokter.
       </p>

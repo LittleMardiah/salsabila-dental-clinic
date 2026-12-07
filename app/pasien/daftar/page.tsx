@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Loader2, UserPlus } from 'lucide-react'
+import { Eye, EyeOff, Loader2, UserPlus } from 'lucide-react'
 import PatientAuthShell from '@/components/patient/PatientAuthShell'
 import PasswordStrength from '@/components/patient/PasswordStrength'
 import { isPasswordAcceptable } from '@/lib/password-policy'
@@ -20,6 +20,7 @@ export default function PasienDaftarPage() {
     password: '',
     allergies: '',
   })
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -31,7 +32,7 @@ export default function PasienDaftarPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!isPasswordAcceptable(form.password)) {
-      setError('Kata sandi belum cukup kuat. Ikuti checklist keamanan di bawah kolom kata sandi.')
+      setError('Kata sandi belum cukup kuat. Ikuti panduan keamanan di bawah kolom kata sandi.')
       return
     }
     setError('')
@@ -72,7 +73,7 @@ export default function PasienDaftarPage() {
     >
       <form onSubmit={submit} className="space-y-3">
         <div className="space-y-1">
-          <label htmlFor="reg-name" className="text-[11px] font-medium text-[var(--pp-secondary)]">
+          <label htmlFor="reg-name" className="text-xs font-medium text-[var(--pp-secondary)]">
             Nama Lengkap
           </label>
           <input
@@ -88,7 +89,7 @@ export default function PasienDaftarPage() {
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="reg-birth" className="text-[11px] font-medium text-[var(--pp-secondary)]">
+          <label htmlFor="reg-birth" className="text-xs font-medium text-[var(--pp-secondary)]">
             Tanggal Lahir
           </label>
           <input
@@ -104,7 +105,7 @@ export default function PasienDaftarPage() {
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="reg-phone" className="text-[11px] font-medium text-[var(--pp-secondary)]">
+          <label htmlFor="reg-phone" className="text-xs font-medium text-[var(--pp-secondary)]">
             No. WhatsApp
           </label>
           <input
@@ -120,7 +121,7 @@ export default function PasienDaftarPage() {
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="reg-email" className="text-[11px] font-medium text-[var(--pp-secondary)]">
+          <label htmlFor="reg-email" className="text-xs font-medium text-[var(--pp-secondary)]">
             Email
           </label>
           <input
@@ -136,7 +137,7 @@ export default function PasienDaftarPage() {
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="reg-allergy" className="text-[11px] font-medium text-[var(--pp-secondary)]">
+          <label htmlFor="reg-allergy" className="text-xs font-medium text-[var(--pp-secondary)]">
             Catatan Alergi <span className="text-[var(--pp-muted)]">(opsional)</span>
           </label>
           <input
@@ -150,30 +151,40 @@ export default function PasienDaftarPage() {
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="reg-password" className="text-[11px] font-medium text-[var(--pp-secondary)]">
+          <label htmlFor="reg-password" className="text-xs font-medium text-[var(--pp-secondary)]">
             Kata Sandi
           </label>
-          <input
-            id="reg-password"
-            type="password"
-            value={form.password}
-            onChange={(e) => update('password', e.target.value)}
-            placeholder="Buat kata sandi yang aman"
-            autoComplete="new-password"
-            required
-            className="pp-input w-full rounded-2xl px-4 py-2.5 text-xs"
-          />
+          <div className="relative">
+            <input
+              id="reg-password"
+              type={showPassword ? 'text' : 'password'}
+              value={form.password}
+              onChange={(e) => update('password', e.target.value)}
+              placeholder="Buat kata sandi yang aman"
+              autoComplete="new-password"
+              required
+              className="pp-input w-full rounded-2xl px-4 py-2.5 pr-11 text-xs"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+              aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-2 text-[var(--pp-muted)] hover:text-[var(--pp-text)]"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
 
         <PasswordStrength value={form.password} />
 
-        <div className="rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] p-3 text-[11px] leading-relaxed text-[var(--pp-secondary)]">
+        <div className="rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] p-3 text-xs leading-relaxed text-[var(--pp-secondary)]">
           Rekam medis dimulai dalam kondisi kosong. Peta gigi, diagnosa, dan dokumentasi foto akan terisi
           otomatis setelah kunjungan pertama Anda diperiksa dokter.
         </div>
 
         {error ? (
-          <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-[11px] font-medium text-rose-500">
+          <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-300">
             {error}
           </p>
         ) : null}
@@ -181,7 +192,7 @@ export default function PasienDaftarPage() {
         <button
           type="submit"
           disabled={loading}
-          className="pp-accent-btn tactile inline-flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-xs font-semibold tracking-wide disabled:cursor-not-allowed disabled:opacity-60"
+          className="pp-accent-btn inline-flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
           {loading ? 'Membuat akun...' : 'Daftar & Masuk'}

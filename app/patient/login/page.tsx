@@ -60,7 +60,7 @@ export default function PatientLogin() {
 
   return (
     <div
-      className={`min-h-screen w-full max-w-full ${theme.bg} ${theme.text} font-sans-clean relative overflow-x-hidden transition-colors duration-700 flex flex-col`}
+      className={`min-h-screen w-full max-w-full ${theme.bg} ${theme.text} font-sans-clean relative overflow-x-hidden transition-colors duration-200 flex flex-col`}
     >
       <header className="relative z-30 w-full shrink-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
@@ -71,34 +71,26 @@ export default function PatientLogin() {
 
       <main className="relative z-10 flex-1 flex flex-col justify-center max-w-xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-16 text-center animate-view-enter">
         <div
-          aria-hidden="true"
-          style={{
-            animation: 'silkAuroraBreath 14s ease-in-out infinite',
-            background:
-              'radial-gradient(circle at 50% 50%, rgba(208,128,128,0.24), transparent 68%)',
-          }}
-          className="pointer-events-none absolute inset-0 blur-2xl"
-        />
-
-        <div
-          className={`relative z-10 rounded-3xl border p-6 sm:p-10 md:p-12 transition-all duration-300 hover:-translate-y-0.5 ${theme.elevatedCard}`}
+          className={`relative z-10 rounded-3xl border p-6 sm:p-10 md:p-12 ${theme.elevatedCard}`}
         >
-          <Link
-            href="/"
-            className={`inline-flex items-center justify-center gap-2 text-xs font-medium ${theme.textSubtle} hover:text-[#D08080] mb-6 sm:mb-7 cursor-pointer`}
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Kembali ke Beranda</span>
-          </Link>
+          <div className="flex flex-col items-center gap-4">
+            <Link
+              href="/"
+              className={`inline-flex items-center justify-center gap-2 text-xs font-medium ${theme.textSubtle} hover:text-[#8B4F4F] dark:hover:text-[#E5A6A6] transition-colors cursor-pointer`}
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Kembali ke Beranda</span>
+            </Link>
 
-          <span
-            className={`inline-block px-3.5 py-1 rounded-full bg-[#D08080]/15 text-xs font-medium ${theme.roseLabel}`}
-          >
-            Portal Antrian Pasien
-          </span>
+            <span
+              className={`inline-block px-3.5 py-1 rounded-full bg-[#D08080]/15 text-xs font-medium ${theme.roseLabel}`}
+            >
+              Pantau Antrean Pasien
+            </span>
+          </div>
 
           <h1 className="mt-4 text-2xl sm:text-4xl font-semibold tracking-tight">
-            Masukkan <span className={theme.roseAccent}>Kode Antrian</span>
+            Masukkan <span className={theme.roseAccent}>Kode Antrean</span>
           </h1>
 
           <p className={`mt-2.5 text-xs sm:text-sm font-normal leading-relaxed ${theme.textMuted}`}>
@@ -118,11 +110,11 @@ export default function PatientLogin() {
               }}
               placeholder="E4ZEQW"
               aria-label="Kode antrean 6 karakter"
-              className={`w-full px-4 sm:px-6 py-4 rounded-2xl border text-center text-2xl sm:text-3xl font-semibold tracking-[0.3em] uppercase shadow-[inset_0_2px_6px_rgba(139,79,79,0.08)] focus:outline-none focus:border-[#D08080] transition-all ${theme.inputBg}`}
+              className={`w-full px-4 sm:px-6 py-4 rounded-2xl border font-mono-tech tabular-nums text-center text-2xl sm:text-3xl font-semibold tracking-[0.25em] uppercase focus:border-[#8B4F4F] dark:focus:border-[#E5A6A6] transition-colors ${theme.inputBg}`}
             />
 
             {error && (
-              <p role="alert" className="text-xs text-[#D08080] font-medium">
+              <p role="alert" className="text-xs text-rose-700 dark:text-rose-300 font-medium">
                 {error}
               </p>
             )}
@@ -134,11 +126,7 @@ export default function PatientLogin() {
             <button
               type="submit"
               disabled={loading || code.length !== 6}
-              style={{
-                background:
-                  'linear-gradient(135deg, #DC9696 0%, #D08080 55%, #8B4F4F 100%)',
-              }}
-              className="w-full py-4 rounded-full text-white text-sm font-medium inline-flex items-center justify-center gap-2.5 shadow-[0_14px_34px_-10px_rgba(139,79,79,0.45)] hover:-translate-y-0.5 hover:opacity-95 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+              className="w-full py-4 rounded-full bg-[#8B4F4F] hover:bg-[#7A4343] text-white dark:bg-[#E5A6A6] dark:hover:bg-[#ECB8B8] dark:text-[#120E0F] text-sm font-medium inline-flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <>
@@ -147,16 +135,15 @@ export default function PatientLogin() {
                 </>
               ) : (
                 <>
-                  <span>Masuk Sekarang</span>
+                  <span>Lihat Antrean</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
           </form>
 
-          <div className={`mt-7 pt-5 border-t ${theme.hairline} flex items-center justify-center gap-2 text-[10px] font-mono-tech uppercase tracking-[0.16em] ${theme.textSubtle}`}>
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            Akses terenkripsi &amp; dicatat
+          <div className={`mt-7 pt-5 border-t ${theme.hairline} flex items-center justify-center gap-2 text-xs ${theme.textSubtle}`}>
+            Koneksi aman dengan kode kunjungan hari ini
           </div>
         </div>
       </main>

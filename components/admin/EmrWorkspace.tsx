@@ -6,10 +6,10 @@ import {
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  Copy,
   Edit3,
   Search,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
   Upload,
   X,
@@ -609,7 +609,7 @@ export default function EmrWorkspace({
     return (
       <div className="space-y-6">
         <div>
-          <span className={`text-xs font-medium ${theme.roseLabel}`}>Electronic Medical Record</span>
+          <span className={`text-xs font-medium ${theme.roseLabel}`}>Rekam Medis Elektronik</span>
           <h2 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight">
             Pilih Pasien untuk EMR
           </h2>
@@ -792,7 +792,7 @@ export default function EmrWorkspace({
                 Standar FDI (32 Gigi Dewasa) &amp; Kustomisasi
               </span>
               <h3 className="mt-0.5 text-base font-semibold">
-                Peta Gigi Interaktif / Upload Scan Rahang
+                Peta Gigi Interaktif / Unggah Scan Rahang
               </h3>
             </div>
 
@@ -800,7 +800,7 @@ export default function EmrWorkspace({
               {[
                 { id: 'blank', label: 'Kosongkan' },
                 { id: 'interactive', label: 'Odontogram FDI' },
-                { id: 'scan', label: 'Upload Scan Rahang' },
+                { id: 'scan', label: 'Unggah Scan Rahang' },
               ].map((mode) => (
                 <button
                   key={mode.id}
@@ -1075,7 +1075,7 @@ export default function EmrWorkspace({
                                   }
                                 : undefined
                             }
-                            className={`flex h-11 w-10 flex-col items-center justify-center rounded-xl border text-xs font-medium transition-transform hover:-translate-y-0.5 cursor-pointer sm:w-9 ${
+                            className={`flex h-11 w-10 flex-col items-center justify-center rounded-xl border text-xs font-medium tabular-nums transition-colors hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] cursor-pointer sm:w-9 ${
                               mark ? 'font-semibold' : theme.pillSurface
                             }`}
                             aria-label={`Gigi ${t}${mark ? `, ${mark.label}` : ''}`}
@@ -1118,9 +1118,9 @@ export default function EmrWorkspace({
               <button
                 type="button"
                 onClick={copyFindingsToDiagnosis}
-                className="inline-flex min-h-10 items-center gap-1.5 text-[#D08080] font-medium hover:underline cursor-pointer"
+                className={`inline-flex min-h-10 items-center gap-1.5 font-medium hover:underline cursor-pointer ${theme.roseAccent}`}
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <Copy className="w-3.5 h-3.5" />
                 <span>Salin Temuan ke Diagnosa</span>
               </button>
             </div>
@@ -1429,9 +1429,9 @@ export default function EmrWorkspace({
             <button
               type="submit"
               disabled={saving || loadingContext || !form.queueId}
-              className="min-h-11 w-full px-7 py-3 rounded-full bg-gradient-to-r from-[#D08080] to-[#8B4F4F] text-white text-xs font-medium shadow-[0_12px_28px_-10px_rgba(139,79,79,0.5)] hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed sm:w-auto sm:px-8 sm:py-3.5"
+              className="min-h-11 w-full px-7 py-3 rounded-xl bg-[#8B4F4F] hover:bg-[#7A4343] text-white dark:bg-[#E5A6A6] dark:hover:bg-[#ECB8B8] dark:text-[#120E0F] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed sm:w-auto sm:px-8 sm:py-3.5"
             >
-              {saving ? 'Menyimpan...' : editingVisitId ? 'Update EMR' : 'Simpan EMR'}
+              {saving ? 'Menyimpan...' : editingVisitId ? 'Perbarui EMR' : 'Simpan EMR'}
             </button>
           </div>
         </div>
@@ -1446,8 +1446,8 @@ export default function EmrWorkspace({
       >
         <div className="sticky top-0 z-20 -mx-5 -mt-5 flex items-start justify-between gap-3 border-b border-[#D08080]/20 bg-[#FFFDFC] px-5 pb-4 pt-5 dark:bg-[#1C1417] sm:-mx-8 sm:-mt-8 sm:gap-4 sm:px-8 sm:pt-8">
           <div className="min-w-0">
-            <span className="inline-block px-3 py-1 rounded-full bg-[#D08080]/15 text-xs font-medium text-[#D08080]">
-              Arsip Rekam Medis Terpadu
+            <span className={`inline-block px-3 py-1 rounded-full bg-[#D08080]/15 text-xs font-medium ${theme.roseAccent}`}>
+              Arsip Rekam Medis
             </span>
             <h3 className="mt-2 break-words text-base sm:text-2xl font-semibold tracking-tight">
               Riwayat Kunjungan — {selectedPatient?.name}
@@ -1466,7 +1466,7 @@ export default function EmrWorkspace({
         <div className="relative pl-6 pr-1 pb-2 space-y-5">
           <div
             aria-hidden="true"
-            className="absolute left-2 top-2 bottom-2 w-[2px] bg-gradient-to-b from-[#D08080] via-[#8B4F4F]/50 to-[#D08080]/20"
+            className="absolute left-2 top-2 bottom-2 w-px bg-[#D08080]/35"
           />
 
           {visits.length === 0 ? (
@@ -1477,16 +1477,16 @@ export default function EmrWorkspace({
             visits.map((visit) => (
               <div
                 key={visit.id}
-                className={`relative rounded-2xl border p-4 sm:p-5 space-y-3 transition-all hover:border-[#D08080] ${theme.elevatedCard}`}
+                className={`relative rounded-2xl border p-4 sm:p-5 space-y-3 transition-colors hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] ${theme.elevatedCard}`}
               >
-                <span className="absolute -left-[21px] top-6 w-3 h-3 rounded-full bg-[#D08080] ring-4 ring-[#D08080]/25" />
+                <span className="absolute -left-[21px] top-6 w-2.5 h-2.5 rounded-full bg-[#8B4F4F] dark:bg-[#E5A6A6]" />
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 font-semibold text-sm text-[#D08080]">
+                  <div className={`flex items-center gap-2 font-semibold text-sm ${theme.roseAccent}`}>
                     <Calendar className="w-4 h-4" />
-                    <span>{formatDateID(visit.createdAt)}</span>
+                    <span className="tabular-nums">{formatDateID(visit.createdAt)}</span>
                     {visit.queueNumber && (
-                      <span className={`text-[11px] font-normal ${theme.textSubtle}`}>
+                      <span className={`text-xs font-normal tabular-nums ${theme.textSubtle}`}>
                         {formatQueueNumber(visit.queueNumber)}
                       </span>
                     )}
@@ -1501,7 +1501,7 @@ export default function EmrWorkspace({
                         visit
                       )
                     }}
-                    className="inline-flex min-h-11 items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#D08080] to-[#8B4F4F] text-white text-xs font-medium shadow-sm hover:opacity-95 transition-opacity cursor-pointer"
+                    className="inline-flex min-h-10 items-center gap-1.5 px-4 py-2 rounded-xl bg-[#8B4F4F] hover:bg-[#7A4343] text-white dark:bg-[#E5A6A6] dark:hover:bg-[#ECB8B8] dark:text-[#120E0F] text-xs font-medium transition-colors cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                     <span>Edit</span>

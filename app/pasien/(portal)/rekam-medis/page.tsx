@@ -90,25 +90,25 @@ export default function PasienRekamMedisPage() {
           <div className="pp-card flex h-16 w-16 items-center justify-center rounded-full text-[var(--pp-accent)]">
             <FileText className="h-6 w-6" />
           </div>
-          <div className="max-w-[280px] space-y-2">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--pp-accent)]">
+          <div className="max-w-sm space-y-2">
+            <p className="text-xs font-medium text-[var(--pp-accent)]">
               Arsip Rekam Medis
             </p>
             <h1 className="font-editorial text-2xl font-semibold text-[var(--pp-text)]">
               Belum Ada Riwayat Berobat
             </h1>
             <p className="text-xs leading-relaxed text-[var(--pp-secondary)]">
-              Peta odontogram, diagnosa, dan dokumentasi foto akan terisi otomatis setelah kunjungan pertama
-              Anda di klinik. Data ini hanya dapat diisi oleh dokter atau admin.
+              Peta kondisi gigi, diagnosa, dan dokumentasi foto akan terisi otomatis setelah kunjungan
+              pertama Anda di klinik. Data ini dicatat langsung oleh dokter.
             </p>
           </div>
           <Link
             href="/pasien/jadwal"
-            className="pp-accent-btn rounded-2xl px-5 py-3 text-xs font-semibold"
+            className="pp-accent-btn rounded-xl px-5 py-3 text-xs font-semibold"
           >
             Lihat Jadwal &amp; Antrean
           </Link>
-          <p className="text-[10px] text-[var(--pp-muted)]">No. RM Anda menjadi kunci pencocokan di meja Admin.</p>
+          <p className="text-xs text-[var(--pp-muted)]">Tunjukkan No. RM Anda di meja pendaftaran saat berkunjung.</p>
         </div>
       </div>
     )
@@ -117,14 +117,14 @@ export default function PasienRekamMedisPage() {
   return (
     <div className="pp-reveal space-y-6 px-6 py-5 md:px-0 md:py-8 lg:space-y-8">
       <div className="space-y-1">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--pp-accent)]">
+        <p className="text-xs font-medium text-[var(--pp-accent)]">
           Arsip Klinis Pasien
         </p>
         <h1 className="font-editorial text-[30px] font-semibold leading-none tracking-tight text-[var(--pp-text)] md:text-[40px]">
           Rekam Medis
         </h1>
-        <p className="text-[11px] leading-relaxed text-[var(--pp-muted)]">
-          Mode baca saja · {visits.length} kunjungan tercatat
+        <p className="text-xs leading-relaxed tabular-nums text-[var(--pp-muted)]">
+          Catatan resmi klinik · {visits.length} kunjungan tercatat
         </p>
       </div>
 
@@ -133,34 +133,34 @@ export default function PasienRekamMedisPage() {
           <ToothChart visits={visits} />
 
           <section className="space-y-2.5">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--pp-muted)]">
-              Jadwal Kontrol Berikutnya
+            <h2 className="text-xs font-semibold text-[var(--pp-muted)]">
+              Jadwal kontrol berikutnya
             </h2>
             <FollowUpCard control={data?.nextControl || null} compact />
           </section>
         </div>
 
       <section className="space-y-3 pb-2">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--pp-muted)]">
-          Riwayat Kunjungan ({visits.length})
+        <h2 className="text-xs font-semibold tabular-nums text-[var(--pp-muted)]">
+          Riwayat kunjungan ({visits.length})
         </h2>
 
         <div className="space-y-3">
           {visits.map((visit) => (
             <article key={visit.id} className="pp-card space-y-3 rounded-[24px] p-4">
               <div>
-                <span className="font-mono-tech text-[10px] text-[var(--pp-accent)]">
+                <span className="font-mono-tech text-xs tabular-nums text-[var(--pp-accent)]">
                   {formatDateID(visit.queueDate || visit.createdAt)}
                   {visit.queueLabel ? ` • ${visit.queueLabel}` : ''}
                 </span>
                 <h3 className="mt-0.5 text-sm font-semibold text-[var(--pp-text)]">{visit.diagnosa}</h3>
-                <p className="text-[11px] text-[var(--pp-secondary)]">
+                <p className="text-xs text-[var(--pp-secondary)]">
                   {visit.dokterPenanggungJawab} • Tindakan: {visit.tindakan}
                 </p>
               </div>
 
               {visit.keluhanUtama ? (
-                <div className="rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] px-3 py-2 text-[11px] leading-relaxed text-[var(--pp-secondary)]">
+                <div className="rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] px-3 py-2 text-xs leading-relaxed text-[var(--pp-secondary)]">
                   <span className="font-semibold text-[var(--pp-text)]">Keluhan:</span> {visit.keluhanUtama}
                 </div>
               ) : null}
@@ -169,13 +169,13 @@ export default function PasienRekamMedisPage() {
                 <p className="text-xs leading-relaxed text-[var(--pp-secondary)]">{visit.catatanTambahan}</p>
               ) : null}
 
-              <div className="rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] px-3 py-2 text-[11px] leading-relaxed text-[var(--pp-secondary)]">
+              <div className="rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] px-3 py-2 text-xs leading-relaxed text-[var(--pp-secondary)]">
                 <span className="font-semibold text-[var(--pp-text)]">Resep / Catatan:</span>{' '}
                 {visit.resepObat || 'Tidak ada resep obat pada kunjungan ini.'}
               </div>
 
               {visit.followUpDate ? (
-                <p className="font-mono-tech text-[10px] text-[var(--pp-accent)]">
+                <p className="font-mono-tech text-xs tabular-nums text-[var(--pp-accent)]">
                   Kontrol: {formatDateID(visit.followUpDate)}
                   {visit.followUpTime ? ` • ${visit.followUpTime}` : ''}
                 </p>
@@ -183,8 +183,8 @@ export default function PasienRekamMedisPage() {
 
               {visit.photos.length > 0 ? (
                 <div className="space-y-2 pt-1">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--pp-muted)]">
-                    Dokumentasi Klinis &amp; X-Ray (Ketuk untuk Zoom)
+                  <p className="text-xs font-medium text-[var(--pp-muted)]">
+                    Dokumentasi Foto &amp; Rontgen (Ketuk untuk perbesar)
                   </p>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {visit.photos.map((photo, index) => (
@@ -192,16 +192,16 @@ export default function PasienRekamMedisPage() {
                         key={photo.id}
                         type="button"
                         onClick={() => openPhotos(visit, index)}
-                        className="tactile group relative h-24 overflow-hidden rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] text-left"
+                        className="group relative h-24 overflow-hidden rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] text-left transition-colors hover:border-[var(--pp-accent)]"
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={photo.url}
                           alt={photo.name}
                           loading="lazy"
-                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          className="h-full w-full object-cover"
                         />
-                        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 to-transparent p-2 text-[10px] font-medium leading-tight text-white">
+                        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 to-transparent p-2 text-xs font-medium leading-tight text-white">
                           {photo.name}
                         </span>
                       </button>

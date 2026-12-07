@@ -44,7 +44,7 @@ import {
 } from '@/lib/dashboard-types'
 
 const TABS = [
-  { id: 'antrian', label: 'Antrian', icon: Users, pref: 'Queue' },
+  { id: 'antrian', label: 'Antrean', icon: Users, pref: 'Queue' },
   { id: 'emr', label: 'EMR', icon: FileText, pref: 'EMR' },
   { id: 'keuangan', label: 'Keuangan', icon: Wallet, pref: 'Finance' },
   { id: 'audit', label: 'Audit Log', icon: ShieldAlert, pref: 'AuditLog' },
@@ -62,14 +62,18 @@ const AUDIT_ACTIONS = [
   { value: 'CALL_QUEUE', label: 'Panggil Antrean' },
   { value: 'COMPLETE_QUEUE', label: 'Selesaikan Antrean' },
   { value: 'CREATE_EMR', label: 'Simpan Rekam Medis' },
-  { value: 'UPDATE_EMR', label: 'Update Rekam Medis' },
+  { value: 'UPDATE_EMR', label: 'Perbarui Rekam Medis' },
   { value: 'CONFIRM_TRANSACTION', label: 'Konfirmasi Pembayaran' },
   { value: 'RECONCILE', label: 'Rekonsiliasi Harian' },
   { value: 'SWITCH_OPERATOR', label: 'Ganti Operator' },
-  { value: 'UPDATE_CLINIC_STATUS', label: 'Update Status Klinik' },
-  { value: 'LOGIN', label: 'Login' },
-  { value: 'LOGOUT', label: 'Logout' },
+  { value: 'UPDATE_CLINIC_STATUS', label: 'Perbarui Status Klinik' },
+  { value: 'LOGIN', label: 'Masuk' },
+  { value: 'LOGOUT', label: 'Keluar' },
 ]
+
+const AUDIT_ACTION_LABELS: Record<string, string> = Object.fromEntries(
+  AUDIT_ACTIONS.map((item) => [item.value, item.label])
+)
 
 type ReconcileHistoryItem = {
   id: number
@@ -834,15 +838,15 @@ export default function AdminDashboardPage() {
         onClick={() => setActiveTab(tab.id)}
         className={
           compact
-            ? `shrink-0 inline-flex min-h-10 items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
+            ? `shrink-0 inline-flex min-h-10 items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 active
-                  ? 'bg-gradient-to-r from-[#D08080] to-[#8B4F4F] border-transparent text-white shadow-sm'
-                  : `${theme.pillSurface} hover:border-[#D08080]`
+                  ? 'bg-[#8B4F4F] dark:bg-[#E5A6A6] border-transparent text-white dark:text-[#120E0F]'
+                  : `${theme.pillSurface} hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6]`
               }`
-            : `inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium transition-all duration-300 cursor-pointer whitespace-nowrap ${
+            : `inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                 active
-                  ? 'bg-gradient-to-r from-[#D08080] to-[#8B4F4F] text-white shadow-sm'
-                  : `${theme.textMuted} hover:text-[#D08080]`
+                  ? 'bg-[#8B4F4F] dark:bg-[#E5A6A6] text-white dark:text-[#120E0F]'
+                  : `${theme.textMuted} hover:text-[#221A1B] dark:hover:text-[#F6EFEA]`
               }`
         }
       >
@@ -857,17 +861,17 @@ export default function AdminDashboardPage() {
       role="group"
       aria-label="Status operasional klinik"
       title={`Klinik sedang ${clinicOpen ? 'buka' : 'tutup'}`}
-      className={`inline-flex items-center gap-1 p-1 rounded-full border ${theme.pillSurface} ${mobile ? 'sm:hidden' : 'hidden sm:inline-flex'}`}
+      className={`inline-flex items-center gap-1 p-1 rounded-xl border ${theme.pillSurface} ${mobile ? 'sm:hidden' : 'hidden sm:inline-flex'}`}
     >
       <button
         type="button"
         onClick={() => updateClinicStatus(true)}
         disabled={savingClinicStatus}
         aria-pressed={clinicOpen}
-        className={`inline-flex min-h-9 items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+        className={`inline-flex min-h-8 items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
           clinicOpen
             ? 'bg-emerald-700 text-white'
-            : 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10'
+            : 'text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10'
         }`}
       >
         <Check className="w-3.5 h-3.5" />
@@ -878,9 +882,9 @@ export default function AdminDashboardPage() {
         onClick={() => updateClinicStatus(false)}
         disabled={savingClinicStatus}
         aria-pressed={!clinicOpen}
-        className={`inline-flex min-h-9 items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+        className={`inline-flex min-h-8 items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
           clinicOpen
-            ? 'text-rose-600 dark:text-rose-400 hover:bg-rose-500/10'
+            ? 'text-rose-700 dark:text-rose-400 hover:bg-rose-500/10'
             : 'bg-rose-700 text-white'
         }`}
       >
@@ -892,38 +896,29 @@ export default function AdminDashboardPage() {
 
   return (
     <div
-      className={`min-h-screen w-full max-w-full ${theme.bg} ${theme.text} font-sans-clean relative overflow-x-hidden transition-colors duration-700 selection:bg-[#D08080]/25 flex flex-col`}
+      className={`min-h-screen w-full max-w-full ${theme.bg} ${theme.text} font-sans-clean relative overflow-x-hidden transition-colors duration-200 selection:bg-[#D08080]/25 flex flex-col`}
     >
-      <div
-        aria-hidden="true"
-        style={{
-          backgroundImage:
-            "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E\")",
-        }}
-        className="pointer-events-none fixed inset-0 z-0"
-      />
-
       <header className={`relative z-30 w-full shrink-0 border-b ${theme.hairline}`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
           <SanctuaryBrand href="/" />
 
           <nav
             aria-label="Navigasi Modul Admin"
-            className={`hidden xl:flex items-center gap-1 p-1.5 rounded-full border shrink-0 ${theme.pillSurface}`}
+            className={`hidden xl:flex items-center gap-1 p-1 rounded-xl border shrink-0 ${theme.pillSurface}`}
           >
             {visibleTabs.map((tab) => tabButton(tab, false))}
           </nav>
 
-          <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
             {clinicStatusControl(false)}
 
             <button
               type="button"
               onClick={switchOperator}
               title={`Login sebagai ${adminUsername}. Klik untuk ganti operator aktif.`}
-              className={`inline-flex min-h-10 items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-full border text-[11px] sm:text-xs font-medium transition-all hover:border-[#D08080] cursor-pointer shrink-0 ${theme.pillSurface}`}
+              className={`inline-flex min-h-10 items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition-colors hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] cursor-pointer shrink-0 ${theme.pillSurface}`}
             >
-              <UserCheck className="w-3.5 h-3.5 text-[#D08080] shrink-0" />
+              <UserCheck className={`w-3.5 h-3.5 shrink-0 ${theme.roseAccent}`} />
               <span className="hidden sm:inline max-w-[140px] truncate">{activeOperator}</span>
             </button>
 
@@ -933,9 +928,9 @@ export default function AdminDashboardPage() {
               type="button"
               onClick={handleLogout}
               aria-label="Keluar"
-              className={`inline-flex min-h-10 items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-full border text-[11px] sm:text-xs font-normal tracking-[0.02em] transition-all duration-300 hover:border-[#D08080] cursor-pointer shrink-0 whitespace-nowrap ${theme.pillSurface}`}
+              className={`inline-flex min-h-10 items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] cursor-pointer shrink-0 whitespace-nowrap ${theme.pillSurface}`}
             >
-              <LogOut className="w-3.5 h-3.5 text-[#D08080] shrink-0" />
+              <LogOut className={`w-3.5 h-3.5 shrink-0 ${theme.roseAccent}`} />
               <span className="hidden sm:inline">Keluar</span>
             </button>
           </div>
@@ -953,16 +948,6 @@ export default function AdminDashboardPage() {
       </header>
 
       <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-        <div
-          aria-hidden="true"
-          style={{
-            animation: 'silkAuroraBreath 18s ease-in-out infinite',
-            background:
-              'radial-gradient(ellipse 55% 40% at 80% 15%, rgba(208,128,128,0.12), transparent 70%)',
-          }}
-          className="pointer-events-none fixed inset-0 blur-3xl z-0"
-        />
-
         <div key={activeTab} className="relative z-10 animate-view-enter space-y-6 sm:space-y-8">
           {/* ============================================================ ANTRIAN */}
           {activeTab === 'antrian' && (
@@ -976,7 +961,7 @@ export default function AdminDashboardPage() {
                     </span>
                   </span>
                   <h2 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight">
-                    Antrian Pasien Hari Ini
+                    Antrean Pasien Hari Ini
                   </h2>
                 </div>
 
@@ -987,70 +972,169 @@ export default function AdminDashboardPage() {
                     onChange={(e) => setQueueSearch(e.target.value)}
                     placeholder="Cari No. RM / nama pasien..."
                     aria-label="Cari antrean berdasarkan No. RM atau nama"
-                    className={`w-full sm:w-56 px-4 py-2.5 rounded-full border text-xs focus:outline-none focus:border-[#D08080] ${theme.inputBg}`}
+                    className={`w-full sm:w-56 px-4 py-2.5 rounded-full border text-xs focus:border-[#8B4F4F] dark:focus:border-[#E5A6A6] ${theme.inputBg}`}
                   />
                   <button
                     type="button"
                     onClick={() => setRegType('manual')}
-                    className={`px-4 py-2.5 rounded-full border text-xs font-medium hover:border-[#D08080] hover:-translate-y-0.5 transition-all cursor-pointer ${theme.pillSurface}`}
+                    className={`px-4 py-2.5 rounded-full border text-xs font-medium hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] transition-colors cursor-pointer ${theme.pillSurface}`}
                   >
-                    Manual Registrasi
+                    Registrasi Manual
                   </button>
                   <button
                     type="button"
                     onClick={() => setRegType('online')}
-                    className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#D08080] to-[#8B4F4F] text-white text-xs font-medium shadow-[0_8px_20px_-6px_rgba(139,79,79,0.45)] hover:-translate-y-0.5 hover:opacity-95 transition-all cursor-pointer"
+                    className="px-5 py-2.5 rounded-full bg-[#8B4F4F] hover:bg-[#7A4343] text-white dark:bg-[#E5A6A6] dark:hover:bg-[#ECB8B8] dark:text-[#120E0F] text-xs font-medium transition-colors cursor-pointer"
                   >
-                    Online Registrasi
+                    Registrasi Online
                   </button>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
-                <div className={`rounded-3xl border p-5 sm:p-6 transition-all duration-300 hover:-translate-y-0.5 ${theme.elevatedCard}`}>
-                  <span className={`text-xs font-medium ${theme.textSubtle}`}>Total Antrian</span>
+                <div className={`rounded-3xl border p-5 sm:p-6 ${theme.elevatedCard}`}>
+                  <span className={`text-xs font-medium ${theme.textSubtle}`}>Total Antrean</span>
                   <div className={`mt-2 text-3xl sm:text-4xl font-semibold tabular-nums ${theme.roseAccent}`}>
                     {String(publicStats.totalToday).padStart(2, '0')}
                   </div>
                 </div>
-                <div className={`rounded-3xl border p-5 sm:p-6 transition-all duration-300 hover:-translate-y-0.5 ${theme.elevatedCard}`}>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#D08080]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#D08080]" />
+                <div className={`rounded-3xl border p-5 sm:p-6 ${theme.elevatedCard}`}>
+                  <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${theme.roseLabel}`}>
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#8B4F4F] dark:bg-[#E5A6A6]" />
                     <span>Menunggu</span>
                   </span>
                   <div className="mt-2 text-3xl sm:text-4xl font-semibold tabular-nums">
                     {String(publicStats.waitingCount).padStart(2, '0')}
                   </div>
                 </div>
-                <div className={`rounded-3xl border p-5 sm:p-6 transition-all duration-300 hover:-translate-y-0.5 ${theme.elevatedCard}`}>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-500">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <div className={`rounded-3xl border p-5 sm:p-6 ${theme.elevatedCard}`}>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                    <span className={`w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 ${publicStats.servingNumber ? 'animate-pulse' : ''}`} />
                     <span>Sedang Dilayani</span>
                   </span>
-                  <div className="mt-2 text-3xl sm:text-4xl font-semibold tabular-nums text-emerald-500">
+                  <div className="mt-2 text-3xl sm:text-4xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
                     {publicStats.servingNumber || '—'}
                   </div>
                 </div>
               </div>
 
-              <div className={`rounded-3xl border overflow-hidden ${theme.elevatedCard}`}>
+              {/* Mobile card list for queues */}
+              <div className="space-y-3 sm:hidden">
+                {loadingQueues && queues.length === 0 ? (
+                  <div className={`rounded-2xl border p-6 text-center text-xs ${theme.elevatedCard} ${theme.textMuted}`}>
+                    Memuat antrean hari ini...
+                  </div>
+                ) : queueError ? (
+                  <div className={`rounded-2xl border p-6 text-center text-xs text-rose-700 dark:text-rose-300 ${theme.elevatedCard}`}>
+                    {queueError}{' '}
+                    <button type="button" onClick={() => fetchQueues()} className="underline">
+                      Coba lagi
+                    </button>
+                  </div>
+                ) : visibleQueues.length === 0 ? (
+                  <div className={`rounded-2xl border p-6 text-center text-xs ${theme.elevatedCard} ${theme.textMuted}`}>
+                    Tidak ada antrean hari ini. Tambahkan pasien melalui registrasi manual atau online.
+                  </div>
+                ) : (
+                  visibleQueues.map((item) => (
+                    <div key={item.id} className={`rounded-2xl border p-4 space-y-3 ${theme.elevatedCard}`}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTicket({
+                                queueNo: formatQueueNumber(item.queueNumber),
+                                name: item.patientName,
+                                code: item.patientCode,
+                              })
+                            }
+                            className={`text-base font-semibold tabular-nums ${theme.roseAccent} hover:underline cursor-pointer`}
+                          >
+                            {formatQueueNumber(item.queueNumber)}
+                          </button>
+                          <div className="mt-0.5 font-medium text-sm break-words">{item.patientName}</div>
+                          <div className={`font-mono-tech text-xs tabular-nums ${theme.textSubtle}`}>
+                            {item.noRm || 'No. RM belum diterbitkan'}
+                          </div>
+                        </div>
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap ${
+                            item.status === 'CALLED'
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                              : item.status === 'COMPLETED'
+                              ? 'bg-neutral-500/15 text-neutral-600 dark:text-neutral-300'
+                              : `bg-[#D08080]/15 ${theme.roseAccent}`
+                          }`}
+                        >
+                          {item.status === 'CALLED' && (
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-pulse" />
+                          )}
+                          <span>{QUEUE_STATUS_LABEL[item.status]}</span>
+                        </span>
+                      </div>
+
+                      <div className={`grid grid-cols-2 gap-2 border-t pt-2.5 text-xs ${theme.hairline}`}>
+                        <div>
+                          <span className={`block ${theme.textSubtle}`}>Keluhan</span>
+                          <span className="font-medium break-words">{item.keluhan || 'Konsultasi umum'}</span>
+                        </div>
+                        <div className="text-right">
+                          <span className={`block ${theme.textSubtle}`}>Kontak &amp; Daftar</span>
+                          <span className="tabular-nums">{item.phone || '-'} · {formatTime(item.createdAt)}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {item.status === 'WAITING' && (
+                          <button
+                            type="button"
+                            onClick={() => callQueue(item)}
+                            className={`flex-1 min-h-10 px-3 rounded-xl border text-xs font-medium hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] transition-colors cursor-pointer ${theme.pillSurface}`}
+                          >
+                            Panggil
+                          </button>
+                        )}
+                        {item.status === 'CALLED' && (
+                          <button
+                            type="button"
+                            onClick={() => completeQueue(item)}
+                            className="flex-1 min-h-10 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-medium transition-colors cursor-pointer"
+                          >
+                            Selesai
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => openEmrForQueue(item)}
+                          className={`flex-1 min-h-10 px-3 rounded-xl bg-[#D08080]/15 text-xs font-medium hover:bg-[#8B4F4F] hover:text-white transition-colors cursor-pointer ${theme.roseAccent}`}
+                        >
+                          EMR
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className={`hidden sm:block rounded-3xl border overflow-hidden ${theme.elevatedCard}`}>
                 <table className="w-full table-fixed text-left border-collapse text-xs md:text-sm">
                   <colgroup>
-                    <col className="w-20 sm:w-24" />
+                    <col className="w-24" />
                     <col />
                     <col className="hidden md:table-column md:w-28" />
                     <col className="hidden md:table-column md:w-24" />
-                    <col className="w-20 sm:w-24" />
-                    <col className="w-28 sm:w-36" />
+                    <col className="w-28" />
+                    <col className="w-36" />
                   </colgroup>
                   <thead>
-                    <tr className={`border-b ${theme.hairline} text-[10px] md:text-xs font-medium ${theme.textSubtle}`}>
-                      <th className="py-3 px-2 sm:px-4">No. Antrian</th>
-                      <th className="py-3 px-2 sm:px-4">Nama Pasien</th>
-                      <th className="hidden md:table-cell py-3 px-2 sm:px-4">Kontak</th>
-                      <th className="hidden md:table-cell py-3 px-2 sm:px-4">Waktu Daftar</th>
-                      <th className="py-3 px-2 sm:px-4">Status</th>
-                      <th className="py-3 px-2 sm:px-4 text-right">Aksi</th>
+                    <tr className={`border-b ${theme.hairline} text-xs font-medium ${theme.textSubtle}`}>
+                      <th className="py-3 px-4">No. Antrean</th>
+                      <th className="py-3 px-4">Nama Pasien</th>
+                      <th className="hidden md:table-cell py-3 px-4">Kontak</th>
+                      <th className="hidden md:table-cell py-3 px-4">Waktu Daftar</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className={`divide-y ${theme.divideHairline} text-sm`}>
@@ -1062,7 +1146,7 @@ export default function AdminDashboardPage() {
                       </tr>
                     ) : queueError ? (
                       <tr>
-                        <td colSpan={6} className="py-10 text-center text-xs text-[#D08080]">
+                        <td colSpan={6} className="py-10 text-center text-xs text-rose-700 dark:text-rose-300">
                           {queueError}{' '}
                           <button type="button" onClick={() => fetchQueues()} className="underline">
                             Coba lagi
@@ -1072,13 +1156,13 @@ export default function AdminDashboardPage() {
                     ) : visibleQueues.length === 0 ? (
                       <tr>
                         <td colSpan={6} className={`py-10 text-center text-xs ${theme.textMuted}`}>
-                          Tidak ada antrian hari ini. Tambahkan pasien melalui registrasi manual atau online.
+                          Tidak ada antrean hari ini. Tambahkan pasien melalui registrasi manual atau online.
                         </td>
                       </tr>
                     ) : (
                       visibleQueues.map((item) => (
-                        <tr key={item.id} className="transition-colors duration-200 hover:bg-[#D08080]/[0.05]">
-                          <td className="py-3 px-2 sm:px-4">
+                        <tr key={item.id} className="transition-colors duration-150 hover:bg-[#D08080]/[0.05]">
+                          <td className="py-3 px-4">
                             <button
                               type="button"
                               onClick={() =>
@@ -1088,50 +1172,50 @@ export default function AdminDashboardPage() {
                                   code: item.patientCode,
                                 })
                               }
-                              className={`text-sm sm:text-lg font-semibold ${theme.roseAccent} hover:underline cursor-pointer`}
+                              className={`text-base font-semibold tabular-nums ${theme.roseAccent} hover:underline cursor-pointer`}
                               title="Buka tiket antrean"
                             >
                               {formatQueueNumber(item.queueNumber)}
                             </button>
                           </td>
-                          <td className="py-3 px-2 sm:px-4 font-medium break-words">
+                          <td className="py-3 px-4 font-medium break-words">
                             <div>{item.patientName}</div>
-                            <div className={`font-mono-tech text-[10px] font-normal ${theme.textSubtle}`}>
+                            <div className={`font-mono-tech text-xs font-normal tabular-nums ${theme.textSubtle}`}>
                               {item.noRm || 'No. RM belum diterbitkan'}
                             </div>
-                            <div className={`text-[10px] sm:text-xs font-normal ${theme.textSubtle}`}>
+                            <div className={`text-xs font-normal ${theme.textSubtle}`}>
                               {item.keluhan || 'Konsultasi umum'}
                             </div>
                           </td>
-                          <td className={`hidden md:table-cell py-3 px-2 sm:px-4 text-xs ${theme.textMuted}`}>
+                          <td className={`hidden md:table-cell py-3 px-4 text-xs tabular-nums ${theme.textMuted}`}>
                             {item.phone || '-'}
                           </td>
-                          <td className={`hidden md:table-cell py-3 px-2 sm:px-4 text-xs tabular-nums ${theme.textSubtle}`}>
+                          <td className={`hidden md:table-cell py-3 px-4 text-xs tabular-nums ${theme.textSubtle}`}>
                             {formatTime(item.createdAt)}
                           </td>
-                          <td className="py-3 px-2 sm:px-4">
+                          <td className="py-3 px-4">
                             <span
-                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-medium whitespace-nowrap ${
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap ${
                                 item.status === 'CALLED'
-                                  ? 'bg-emerald-500/15 text-emerald-500'
+                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
                                   : item.status === 'COMPLETED'
-                                  ? 'bg-neutral-500/15 text-neutral-400'
-                                  : 'bg-[#D08080]/15 text-[#D08080]'
+                                  ? 'bg-neutral-500/15 text-neutral-600 dark:text-neutral-300'
+                                  : `bg-[#D08080]/15 ${theme.roseAccent}`
                               }`}
                             >
                               {item.status === 'CALLED' && (
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-pulse" />
                               )}
                               <span>{QUEUE_STATUS_LABEL[item.status]}</span>
                             </span>
                           </td>
-                          <td className="py-3 px-2 sm:px-4">
+                          <td className="py-3 px-4">
                             <div className="flex flex-wrap justify-end gap-1.5">
                               {item.status === 'WAITING' && (
                                 <button
                                   type="button"
                                   onClick={() => callQueue(item)}
-                                  className={`min-h-10 px-3 rounded-full border text-[10px] sm:text-xs font-medium hover:border-[#D08080] transition-colors cursor-pointer ${theme.pillSurface}`}
+                                  className={`min-h-10 px-3 rounded-xl border text-xs font-medium hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] transition-colors cursor-pointer ${theme.pillSurface}`}
                                 >
                                   Panggil
                                 </button>
@@ -1140,7 +1224,7 @@ export default function AdminDashboardPage() {
                                 <button
                                   type="button"
                                   onClick={() => completeQueue(item)}
-                                  className="min-h-10 px-3 rounded-full bg-emerald-600 text-white text-[10px] sm:text-xs font-medium cursor-pointer"
+                                  className="min-h-10 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-medium transition-colors cursor-pointer"
                                 >
                                   Selesai
                                 </button>
@@ -1148,7 +1232,7 @@ export default function AdminDashboardPage() {
                               <button
                                 type="button"
                                 onClick={() => openEmrForQueue(item)}
-                                className="min-h-10 px-3 rounded-full bg-[#D08080]/15 text-[#D08080] text-[10px] sm:text-xs font-medium hover:bg-[#D08080] hover:text-white transition-colors cursor-pointer"
+                                className={`min-h-10 px-3 rounded-xl bg-[#D08080]/15 text-xs font-medium hover:bg-[#8B4F4F] hover:text-white transition-colors cursor-pointer ${theme.roseAccent}`}
                               >
                                 EMR
                               </button>
@@ -1200,29 +1284,38 @@ export default function AdminDashboardPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
                 <div className={`rounded-3xl border p-5 sm:p-6 ${theme.elevatedCard}`}>
-                  <span className={`text-xs font-medium ${theme.textSubtle}`}>Total Pendapatan Hari Ini</span>
+                  <span className={`text-xs font-medium ${theme.textSubtle}`}>Total Pendapatan Lunas</span>
                   <div className={`mt-2 text-2xl sm:text-3xl font-semibold tabular-nums ${theme.roseAccent}`}>
                     {formatRupiah(confirmedRevenue)}
                   </div>
+                  <p className={`mt-1.5 text-xs tabular-nums ${theme.textSubtle}`}>
+                    {confirmedTrx.length} transaksi terkonfirmasi
+                  </p>
                 </div>
                 <div className={`rounded-3xl border p-5 sm:p-6 ${theme.elevatedCard}`}>
-                  <span className={`text-xs font-medium ${theme.textSubtle}`}>Pending Transaksi</span>
+                  <span className={`text-xs font-medium ${theme.textSubtle}`}>Menunggu Pembayaran</span>
                   <div className="mt-2 text-2xl sm:text-3xl font-semibold tabular-nums">
                     {formatRupiah(pendingRevenue)}
                   </div>
+                  <p className={`mt-1.5 text-xs tabular-nums ${theme.textSubtle}`}>
+                    {pendingTrx.length} tagihan belum dibayar
+                  </p>
                 </div>
                 <div className={`rounded-3xl border p-5 sm:p-6 ${theme.elevatedCard}`}>
-                  <span className={`text-xs font-medium ${theme.textSubtle}`}>Confirmed Transaksi</span>
-                  <div className="mt-2 text-2xl sm:text-3xl font-semibold tabular-nums text-emerald-500">
-                    {formatRupiah(confirmedRevenue)}
+                  <span className={`text-xs font-medium ${theme.textSubtle}`}>Total Transaksi Hari Ini</span>
+                  <div className="mt-2 text-2xl sm:text-3xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                    {transactions.length}
                   </div>
+                  <p className={`mt-1.5 text-xs tabular-nums ${theme.textSubtle}`}>
+                    {confirmedTrx.length} lunas · {pendingTrx.length} menunggu
+                  </p>
                 </div>
               </div>
 
               <div className="flex gap-2">
                 {[
-                  { id: 'pending', label: 'Pending' },
-                  { id: 'confirmed', label: 'Confirmed' },
+                  { id: 'pending', label: 'Menunggu' },
+                  { id: 'confirmed', label: 'Lunas' },
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -1256,8 +1349,8 @@ export default function AdminDashboardPage() {
                     <col className="w-28 sm:w-36" />
                   </colgroup>
                   <thead>
-                    <tr className={`border-b ${theme.hairline} text-[10px] sm:text-xs font-medium ${theme.textSubtle}`}>
-                      <th className="py-3 px-2 sm:px-4">No Antrian</th>
+                    <tr className={`border-b ${theme.hairline} text-xs font-medium ${theme.textSubtle}`}>
+                      <th className="py-3 px-2 sm:px-4">No. Antrean</th>
                       <th className="py-3 px-2 sm:px-4">Nama Pasien</th>
                       <th className="hidden md:table-cell py-3 px-2 sm:px-4">Tanggal</th>
                       <th className="py-3 px-2 sm:px-4">Total Tagihan</th>
@@ -1274,7 +1367,7 @@ export default function AdminDashboardPage() {
                     ) : (financeTab === 'pending' ? pendingTrx : confirmedTrx).length === 0 ? (
                       <tr>
                         <td colSpan={5} className={`py-10 text-center text-xs ${theme.textMuted}`}>
-                          Tidak ada transaksi {financeTab === 'pending' ? 'pending' : 'confirmed'} hari ini.
+                          Tidak ada transaksi {financeTab === 'pending' ? 'menunggu pembayaran' : 'lunas'} hari ini.
                         </td>
                       </tr>
                     ) : (
@@ -1286,7 +1379,7 @@ export default function AdminDashboardPage() {
                           <td className="py-3 px-2 sm:px-4 font-medium break-words">
                             <div>{trx.patient.name}</div>
                             <div className={`text-[10px] sm:text-xs font-normal ${theme.textSubtle}`}>
-                              {trx.paymentMethod === 'CASH' ? 'Cash' : trx.paymentMethod === 'TRANSFER' ? 'Digital / Transfer' : 'Metode belum dipilih'}
+                              {trx.paymentMethod === 'CASH' ? 'Tunai' : trx.paymentMethod === 'TRANSFER' ? 'Digital / Transfer' : 'Metode belum dipilih'}
                             </div>
                           </td>
                           <td className={`hidden md:table-cell py-3 px-2 sm:px-4 text-xs tabular-nums ${theme.textSubtle}`}>
@@ -1316,7 +1409,7 @@ export default function AdminDashboardPage() {
               {transactions.length === 0 && !financeLoading && (
                 <p className={`text-[11px] ${theme.textMuted}`}>
                   Transaksi dibuat otomatis saat antrean pasien diselesaikan. Selesaikan antrean pada modul
-                  Antrian untuk memunculkan tagihan.
+                  Antrean untuk memunculkan tagihan.
                 </p>
               )}
             </div>
@@ -1342,7 +1435,7 @@ export default function AdminDashboardPage() {
 
                   <div>
                     <label htmlFor="physical-cash" className="block text-xs font-medium mb-1.5">
-                      Laporan Pendapatan Fisik (Auto-Format Rupiah)
+                      Laporan Pendapatan Fisik
                     </label>
                     <input
                       id="physical-cash"
@@ -1371,7 +1464,7 @@ export default function AdminDashboardPage() {
                   <button
                     type="button"
                     onClick={requestReconcile}
-                    className="px-7 py-3.5 rounded-full bg-gradient-to-r from-[#D08080] to-[#8B4F4F] text-white text-xs font-medium shadow-[0_10px_24px_-8px_rgba(139,79,79,0.45)] hover:-translate-y-0.5 transition-all cursor-pointer"
+                    className="px-6 py-3 rounded-xl bg-[#8B4F4F] hover:bg-[#7A4343] text-white dark:bg-[#E5A6A6] dark:hover:bg-[#ECB8B8] dark:text-[#120E0F] text-xs font-medium transition-colors cursor-pointer"
                   >
                     Simpan Rekonsiliasi
                   </button>
@@ -1397,7 +1490,7 @@ export default function AdminDashboardPage() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className={`rounded-2xl border p-4 ${theme.elevatedCard}`}>
-                      <span className={`text-xs ${theme.textSubtle}`}>Cash</span>
+                      <span className={`text-xs ${theme.textSubtle}`}>Tunai</span>
                       <div className="mt-1 font-semibold text-base tabular-nums">
                         {formatRupiah(cashSystemTotal)}
                       </div>
@@ -1424,7 +1517,7 @@ export default function AdminDashboardPage() {
                     <tr className={`border-b ${theme.hairline} text-[10px] sm:text-xs font-medium ${theme.textSubtle}`}>
                       <th className="py-3 px-2 sm:px-4">Tanggal</th>
                       <th className="py-3 px-2 sm:px-4">Jumlah Rekonsiliasi</th>
-                      <th className="hidden md:table-cell py-3 px-2 sm:px-4">Editor</th>
+                      <th className="hidden md:table-cell py-3 px-2 sm:px-4">Petugas</th>
                       <th className="py-3 px-2 sm:px-4 text-right">Status</th>
                     </tr>
                   </thead>
@@ -1521,22 +1614,59 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div className={`rounded-3xl border overflow-hidden ${theme.elevatedCard}`}>
+              {/* Mobile card list for Audit Log */}
+              <div className="space-y-3 md:hidden">
+                {auditLoading ? (
+                  <div className={`rounded-2xl border p-6 text-center text-xs ${theme.elevatedCard} ${theme.textMuted}`}>
+                    Memuat audit log...
+                  </div>
+                ) : filteredAudit.length === 0 ? (
+                  <div className={`rounded-2xl border p-6 text-center text-xs ${theme.elevatedCard} ${theme.textMuted}`}>
+                    Tidak ada aktivitas yang cocok dengan filter.
+                  </div>
+                ) : (
+                  filteredAudit.map((log) => (
+                    <div key={log.id} className={`rounded-2xl border p-4 space-y-2 ${theme.elevatedCard}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <span
+                          className={`inline-block px-2.5 py-1 rounded-full border text-xs font-medium ${
+                            darkMode
+                              ? 'bg-[#D08080]/15 border-[#D08080]/30 text-[#E5A6A6]'
+                              : 'bg-[#F3DEDE]/75 border-[#D08080]/30 text-[#8B4F4F]'
+                          }`}
+                        >
+                          {AUDIT_ACTION_LABELS[log.action] || log.action}
+                        </span>
+                        <span className={`text-xs tabular-nums shrink-0 ${theme.textSubtle}`}>
+                          {formatDateTime(log.timestamp)}
+                        </span>
+                      </div>
+                      <p className={`text-xs leading-relaxed break-words ${theme.text}`}>{log.detail}</p>
+                      <div className={`flex items-center justify-between border-t pt-2 text-xs ${theme.hairline} ${theme.textMuted}`}>
+                        <span>Akun: <strong className={`font-medium ${theme.text}`}>{log.admin}</strong></span>
+                        <span className="text-emerald-700 dark:text-emerald-400 font-medium">Sukses</span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className={`hidden md:block rounded-3xl border overflow-hidden ${theme.elevatedCard}`}>
                 <table className="w-full table-fixed text-left border-collapse text-xs sm:text-sm">
                   <colgroup>
-                    <col className="w-20 sm:w-28" />
-                    <col className="w-20 sm:w-28" />
-                    <col className="w-24 sm:w-32" />
+                    <col className="w-36" />
+                    <col className="w-32" />
+                    <col className="w-56 lg:w-48" />
                     <col className="hidden lg:table-column" />
-                    <col className="w-16 sm:w-20" />
+                    <col className="w-24" />
                   </colgroup>
                   <thead>
-                    <tr className={`border-b ${theme.hairline} text-[10px] sm:text-xs font-medium ${theme.textSubtle}`}>
-                      <th className="py-3 px-2 sm:px-4">Waktu</th>
-                      <th className="py-3 px-2 sm:px-4">Akun</th>
-                      <th className="py-3 px-2 sm:px-4">Aksi</th>
-                      <th className="hidden lg:table-cell py-3 px-2 sm:px-4">Detail Aktivitas</th>
-                      <th className="py-3 px-2 sm:px-4 text-right">Status</th>
+                    <tr className={`border-b ${theme.hairline} text-xs font-medium ${theme.textSubtle}`}>
+                      <th className="py-3 px-4">Waktu</th>
+                      <th className="py-3 px-4">Akun</th>
+                      <th className="py-3 px-4">Aksi</th>
+                      <th className="hidden lg:table-cell py-3 px-4">Detail Aktivitas</th>
+                      <th className="py-3 px-4 text-right">Status</th>
                     </tr>
                   </thead>
                   <tbody className={`divide-y ${theme.divideHairline} text-sm`}>
@@ -1555,27 +1685,30 @@ export default function AdminDashboardPage() {
                     ) : (
                       filteredAudit.map((log) => (
                         <tr key={log.id} className="transition-colors hover:bg-[#D08080]/[0.04]">
-                          <td className={`py-3 px-2 sm:px-4 text-[10px] sm:text-xs tabular-nums ${theme.textMuted}`}>
+                          <td className={`py-3 px-4 text-xs tabular-nums ${theme.textMuted}`}>
                             {formatDateTime(log.timestamp)}
                           </td>
-                          <td className="py-3 px-2 sm:px-4 font-medium break-words">{log.admin}</td>
-                          <td className="py-3 px-2 sm:px-4">
+                          <td className="py-3 px-4 font-medium break-words">{log.admin}</td>
+                          <td className="py-3 px-4">
                             <span
-                              className={`inline-block px-2 sm:px-3 py-1 rounded-full border text-[10px] sm:text-xs font-medium break-words whitespace-normal ${
+                              className={`inline-block px-3 py-1 rounded-full border text-xs font-medium break-words whitespace-normal ${
                                 darkMode
                                   ? 'bg-[#D08080]/15 border-[#D08080]/30 text-[#E5A6A6]'
                                   : 'bg-[#F3DEDE]/75 border-[#D08080]/30 text-[#8B4F4F]'
                               }`}
                             >
-                              {log.action}
+                              {AUDIT_ACTION_LABELS[log.action] || log.action}
                             </span>
+                            <p className={`mt-1.5 text-xs leading-relaxed break-words lg:hidden ${theme.textMuted}`}>
+                              {log.detail}
+                            </p>
                           </td>
-                          <td className={`hidden lg:table-cell py-3 px-2 sm:px-4 text-xs ${theme.textMuted}`}>
+                          <td className={`hidden lg:table-cell py-3 px-4 text-xs ${theme.textMuted}`}>
                             {log.detail}
                           </td>
-                          <td className="py-3 px-2 sm:px-4 text-right">
-                            <span className="inline-flex items-center gap-1.5 px-2 sm:px-3 py-1 rounded-full bg-emerald-500/12 text-emerald-500 text-[10px] sm:text-xs font-medium">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          <td className="py-3 px-4 text-right">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 text-xs font-medium">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
                               <span>Sukses</span>
                             </span>
                           </td>
@@ -1605,7 +1738,7 @@ export default function AdminDashboardPage() {
 
                   <div className="space-y-3">
                     {[
-                      { key: 'antrian', label: 'Antrian' },
+                      { key: 'antrian', label: 'Antrean' },
                       { key: 'emr', label: 'EMR' },
                       { key: 'keuangan', label: 'Keuangan' },
                       { key: 'audit', label: 'Audit Log' },
@@ -1636,7 +1769,7 @@ export default function AdminDashboardPage() {
                     type="button"
                     onClick={savePreferences}
                     disabled={savingPrefs}
-                    className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#D08080] to-[#8B4F4F] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
+                    className="w-full py-3 rounded-xl bg-[#8B4F4F] hover:bg-[#7A4343] text-white dark:bg-[#E5A6A6] dark:hover:bg-[#ECB8B8] dark:text-[#120E0F] text-xs font-medium transition-colors cursor-pointer disabled:opacity-60"
                   >
                     {savingPrefs ? 'Menyimpan...' : 'Simpan Perubahan'}
                   </button>
@@ -1704,10 +1837,10 @@ export default function AdminDashboardPage() {
                         <h3 className="font-semibold text-base">Sinkronisasi Google Drive</h3>
                         <span
                           className={`text-xs font-medium ${
-                            gdriveConnected ? 'text-emerald-500' : 'text-[#D08080]'
+                            gdriveConnected ? 'text-emerald-700 dark:text-emerald-400' : theme.roseLabel
                           }`}
                         >
-                          • {gdriveConnected ? 'Connected' : 'Not Connected'}
+                          • {gdriveConnected ? 'Terhubung' : 'Belum Terhubung'}
                         </span>
                       </div>
                       {gdriveConnected ? (
@@ -1745,10 +1878,10 @@ export default function AdminDashboardPage() {
                         className="w-full py-3 rounded-full bg-amber-600 hover:bg-amber-500 text-white text-xs font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Restore dari Backup</span>
+                        <span>Pulihkan dari Backup</span>
                       </button>
                       <p className={`mt-2 text-xs text-center ${theme.textSubtle}`}>
-                        * Memerlukan kode konfirmasi 6 digit dan file backup .zip.
+                        * Memerlukan kode konfirmasi 8 digit dan file backup .zip.
                       </p>
                     </div>
                   </div>
@@ -1820,10 +1953,10 @@ export default function AdminDashboardPage() {
           <button
             type="submit"
             disabled={registering}
-            className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#D08080] to-[#8B4F4F] text-white text-xs font-medium uppercase tracking-[0.14em] shadow-md cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-2"
+            className="w-full py-3.5 rounded-xl bg-[#8B4F4F] hover:bg-[#7A4343] text-white dark:bg-[#E5A6A6] dark:hover:bg-[#ECB8B8] dark:text-[#120E0F] text-xs font-medium transition-colors cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-2"
           >
             {registering && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            <span>{registering ? 'Menyimpan...' : 'Simpan & Generate Kode'}</span>
+            <span>{registering ? 'Menyimpan...' : 'Simpan & Buat Kode'}</span>
           </button>
         </form>
       </SolidModal>
@@ -1868,7 +2001,7 @@ export default function AdminDashboardPage() {
                 setCopiedToken(true)
                 setTimeout(() => setCopiedToken(false), 1800)
               }}
-              className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#D08080] to-[#8B4F4F] py-3 text-xs font-medium cursor-pointer"
+              className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#8B4F4F] hover:bg-[#7A4343] text-white dark:bg-[#E5A6A6] dark:hover:bg-[#ECB8B8] dark:text-[#120E0F] py-3 text-xs font-medium transition-colors cursor-pointer"
             >
               {copiedToken ? (
                 <>
@@ -1993,14 +2126,14 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="space-y-1.5">
-          <span className="text-xs font-medium text-[#D08080]">Konfirmasi Tutup Kas Harian</span>
+          <span className={`text-xs font-medium ${theme.roseLabel}`}>Konfirmasi Tutup Kas Harian</span>
           <h3 id="reconcile-title" className="text-xl font-semibold">
             Apakah Anda yakin untuk rekonsiliasi hari ini?
           </h3>
           <p className={`text-xs leading-relaxed ${theme.textMuted}`}>
             Kas fisik tercatat{' '}
-            <strong className={theme.text}>{formatRupiah(physicalTotal)}</strong> dengan status{' '}
-            <strong className={variance === 0 ? 'text-emerald-500' : 'text-[#D08080]'}>
+            <strong className={`tabular-nums ${theme.text}`}>{formatRupiah(physicalTotal)}</strong> dengan status{' '}
+            <strong className={`tabular-nums ${variance === 0 ? 'text-emerald-700 dark:text-emerald-400' : theme.roseAccent}`}>
               {variance === 0 ? 'Sesuai (Selisih Rp 0)' : `Ada Selisih ${formatRupiah(Math.abs(variance))}`}
             </strong>
             .
@@ -2011,7 +2144,7 @@ export default function AdminDashboardPage() {
           <button
             type="button"
             onClick={() => setReconcileConfirmOpen(false)}
-            className={`min-h-11 flex-1 py-3 rounded-full border text-xs font-medium cursor-pointer ${theme.pillSurface}`}
+            className={`min-h-11 flex-1 py-3 rounded-xl border text-xs font-medium cursor-pointer ${theme.pillSurface}`}
           >
             Batal
           </button>
@@ -2019,7 +2152,7 @@ export default function AdminDashboardPage() {
             type="button"
             onClick={commitReconcile}
             disabled={reconciling}
-            className="flex-1 py-3 rounded-full bg-gradient-to-r from-[#D08080] to-[#8B4F4F] text-white text-xs font-medium shadow-md hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-2"
+            className="flex-1 py-3 rounded-xl bg-[#8B4F4F] hover:bg-[#7A4343] text-white dark:bg-[#E5A6A6] dark:hover:bg-[#ECB8B8] dark:text-[#120E0F] text-xs font-medium transition-colors cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-2"
           >
             {reconciling && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             <span>Ya, Simpan Rekonsiliasi</span>
@@ -2049,7 +2182,7 @@ export default function AdminDashboardPage() {
             <AlertTriangle className="w-5 h-5" />
           </div>
           <h3 id="restore-title" className="mt-3 text-xl font-semibold">
-            Konfirmasi Restore Backup
+            Konfirmasi Pemulihan Backup
           </h3>
           <p className={`mt-1 text-xs ${theme.textMuted}`}>
             Masukkan kode keamanan 8 digit dan pilih file backup. Seluruh data saat ini akan
@@ -2076,17 +2209,17 @@ export default function AdminDashboardPage() {
         />
 
         {restoreStatus && (
-          <p className="text-xs text-[#D08080] font-medium text-center">{restoreStatus}</p>
+          <p className="text-xs text-rose-700 dark:text-rose-300 font-medium text-center">{restoreStatus}</p>
         )}
 
         <button
           type="button"
           onClick={submitRestore}
           disabled={restoring}
-          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-amber-600 py-3 text-xs font-medium text-white cursor-pointer disabled:opacity-60"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-amber-600 hover:bg-amber-700 py-3 text-xs font-medium text-white transition-colors cursor-pointer disabled:opacity-60"
         >
           {restoring && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-          <span>{restoring ? 'Memulihkan...' : 'Verifikasi & Restore'}</span>
+          <span>{restoring ? 'Memulihkan...' : 'Verifikasi & Pulihkan'}</span>
         </button>
       </SolidModal>
 
