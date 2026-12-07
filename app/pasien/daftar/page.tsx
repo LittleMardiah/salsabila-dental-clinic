@@ -169,7 +169,7 @@ export default function PasienDaftarPage() {
               type="button"
               onClick={() => setShowPassword((value) => !value)}
               aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-2 text-[var(--pp-muted)] hover:text-[var(--pp-text)]"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--pp-muted)] hover:text-[var(--pp-text)]"
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>

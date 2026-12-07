@@ -220,10 +220,14 @@ html.dark .pp-input:focus-visible {
 .pp-accent-btn {
   background-color: #8B4F4F;
   color: #ffffff;
-  transition: background-color 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .pp-accent-btn:hover:not(:disabled) {
   background-color: #7A4343;
+}
+.pp-accent-btn:active:not(:disabled) {
+  transform: scale(0.96);
 }
 html.dark .pp-accent-btn {
   background-color: #E5A6A6;
@@ -280,5 +284,8 @@ html.dark .pp-accent-btn:hover:not(:disabled) {
   .pp-input,
   .pp-accent-btn {
     transition-duration: 0.01ms !important;
+  }
+  .pp-accent-btn:active {
+    transform: none !important;
   }
 }

@@ -94,7 +94,7 @@ export default function ToothChart({ visits }: { visits: PortalVisit[] }) {
         onClick={() => setSelected(code)}
         aria-pressed={isSelected}
         aria-label={`Gigi ${code} — ${toothName(code)}${mark ? `, ${mark.label}` : ', sehat'}`}
-        className={`flex h-10 min-h-[40px] w-full flex-col items-center justify-center rounded-xl font-mono-tech text-xs tabular-nums transition-colors duration-150 ${
+        className={`flex h-11 min-h-[44px] sm:h-10 sm:min-h-[40px] w-full flex-col items-center justify-center rounded-xl font-mono-tech text-xs tabular-nums transition-[background-color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 ${
           isSelected
             ? 'bg-[var(--pp-accent)] font-semibold text-[var(--pp-accent-ink)] shadow-sm'
             : mark
@@ -161,7 +161,7 @@ export default function ToothChart({ visits }: { visits: PortalVisit[] }) {
             </span>
           )}
         </div>
-        <p className="mt-1.5 text-xs leading-relaxed text-[var(--pp-secondary)]">
+        <p className="mt-1.5 text-xs leading-relaxed text-pretty text-[var(--pp-secondary)]">
           {active
             ? `${active.visit.diagnosa} — ${active.visit.tindakan} (${shortDate(active.visit.createdAt)}). Catatan dokter tersimpan pada riwayat kunjungan di bawah.`
             : 'Tidak ditemukan karies maupun riwayat tindakan klinis pada gigi ini.'}

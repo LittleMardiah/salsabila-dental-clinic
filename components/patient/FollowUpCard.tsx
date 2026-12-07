@@ -34,7 +34,7 @@ export default function FollowUpCard({ control, patientName, noRm, compact = fal
   if (!control) {
     return (
       <div className="pp-card space-y-3.5 rounded-[26px] p-5">
-        <p className="text-xs leading-relaxed text-[var(--pp-secondary)]">
+        <p className="text-xs leading-relaxed text-pretty text-[var(--pp-secondary)]">
           Belum ada jadwal kontrol berikutnya yang ditetapkan oleh klinik untuk Anda.
         </p>
         <a
@@ -43,7 +43,7 @@ export default function FollowUpCard({ control, patientName, noRm, compact = fal
           )}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--pp-accent-soft)] px-4 py-2.5 text-xs font-semibold text-[var(--pp-accent)] transition-opacity hover:opacity-90"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--pp-accent-soft)] px-4 py-2.5 text-xs font-semibold text-[var(--pp-accent)] transition-[opacity,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 hover:opacity-90"
         >
           <MessageCircle className="h-4 w-4" />
           Konfirmasi / Ubah via WA
@@ -71,7 +71,7 @@ export default function FollowUpCard({ control, patientName, noRm, compact = fal
         </p>
       </div>
 
-      <p className="text-xs leading-relaxed text-[var(--pp-secondary)]">
+      <p className="text-xs leading-relaxed text-pretty text-[var(--pp-secondary)]">
         {control.procedure ||
           control.note ||
           'Jadwal kontrol ditetapkan oleh dokter penanggung jawab Anda.'}
@@ -85,7 +85,7 @@ export default function FollowUpCard({ control, patientName, noRm, compact = fal
         )}`}
         target="_blank"
         rel="noopener noreferrer"
-        className="pp-accent-btn inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold"
+        className="pp-accent-btn inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold"
       >
         <MessageCircle className="h-4 w-4" />
         Konfirmasi / Ubah via WA

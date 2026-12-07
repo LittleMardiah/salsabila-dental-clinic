@@ -105,7 +105,7 @@ export default function PatientPortalProvider({ children }: { children: React.Re
       >
         <div
           key={notice?.id ?? 'empty'}
-          className={`flex max-w-[92vw] items-center gap-2.5 rounded-full border border-white/10 bg-[#1B1517]/95 px-4 py-2.5 text-[11px] font-medium text-[#F6EFEA] shadow-[0_18px_40px_-14px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-all duration-300 ${
+          className={`flex max-w-[92vw] items-center gap-2.5 rounded-full border border-white/10 bg-[#1B1517]/95 px-4 py-2.5 text-xs font-medium text-[#F6EFEA] shadow-[0_18px_40px_-14px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${
             notice ? 'translate-y-0 scale-100 opacity-100' : '-translate-y-3 scale-95 opacity-0'
           }`}
         >

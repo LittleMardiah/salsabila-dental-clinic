@@ -211,7 +211,7 @@ export default function PasienProfilPage() {
             <button
               type="button"
               onClick={copyRm}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] px-3 py-2 text-xs font-semibold text-[var(--pp-text)] transition-colors hover:border-[var(--pp-accent)]"
+              className="inline-flex min-h-11 sm:min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] px-3 py-2 text-xs font-semibold text-[var(--pp-text)] transition-[border-color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 hover:border-[var(--pp-accent)]"
             >
               <Copy className="h-3.5 w-3.5" />
               Salin No. RM
@@ -233,7 +233,7 @@ export default function PasienProfilPage() {
               setEditing((value) => !value)
               setError('')
             }}
-            className="text-[11px] font-semibold text-[var(--pp-accent)] hover:underline"
+            className="min-h-11 sm:min-h-10 px-2 text-xs font-semibold text-[var(--pp-accent)] hover:underline"
           >
             {editing ? 'Batal' : 'Edit'}
           </button>
@@ -357,7 +357,7 @@ export default function PasienProfilPage() {
         <button
           type="button"
           onClick={installApp}
-          className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold ${
+          className={`min-h-11 sm:min-h-10 shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold transition-transform duration-150 active:scale-[0.96] motion-reduce:active:scale-100 ${
             standalone
               ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
               : 'pp-accent-btn'
@@ -379,7 +379,7 @@ export default function PasienProfilPage() {
       <button
         type="button"
         onClick={logout}
-        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] py-3 text-xs font-semibold text-rose-700 transition-colors hover:border-rose-500/40 dark:text-rose-300 xl:col-start-1 xl:row-start-5"
+        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] py-3 text-xs font-semibold text-rose-700 transition-[border-color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 hover:border-rose-500/40 dark:text-rose-300 xl:col-start-1 xl:row-start-5"
       >
         <LogOut className="h-4 w-4" />
         Keluar Akun
@@ -407,7 +407,7 @@ export default function PasienProfilPage() {
               <button
                 type="button"
                 onClick={() => setInstallSheet(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--pp-hairline)] bg-[var(--pp-soft)] text-[var(--pp-text)]"
+                className="flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-[var(--pp-hairline)] bg-[var(--pp-soft)] text-[var(--pp-text)] transition-transform duration-150 active:scale-[0.96] motion-reduce:active:scale-100"
                 aria-label="Tutup"
               >
                 <X className="h-4 w-4" />

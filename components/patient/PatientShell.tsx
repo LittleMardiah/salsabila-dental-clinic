@@ -68,7 +68,7 @@ function PortalSidebar() {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
-                className={`group relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-colors duration-150 ${
+                className={`group relative flex min-h-10 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-[background-color,color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 ${
                   active
                     ? 'border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] font-semibold text-[var(--pp-text)] shadow-[var(--pp-shadow)]'
                     : 'font-medium text-[var(--pp-secondary)] hover:bg-[var(--pp-soft)] hover:text-[var(--pp-text)]'
@@ -122,7 +122,7 @@ function PortalBottomNav() {
               key={item.href}
               href={item.href}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex flex-col items-center justify-center gap-1 py-2 transition-colors duration-150 ${
+              className={`relative flex min-h-[48px] flex-col items-center justify-center gap-1 py-2 transition-[color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 ${
                 active ? 'text-[var(--pp-accent)]' : 'text-[var(--pp-muted)] hover:text-[var(--pp-text)]'
               }`}
             >

@@ -75,7 +75,7 @@ export function SmoothFaqBody({
     >
       <div className="overflow-hidden">
         <p
-          className={`pt-3.5 pl-9 sm:pl-12 pr-2 sm:pr-4 text-xs sm:text-sm font-light leading-[1.85] ${textClass}`}
+          className={`pt-3.5 pl-9 sm:pl-12 pr-2 sm:pr-4 text-xs sm:text-sm font-light leading-[1.85] text-pretty ${textClass}`}
         >
           {children}
         </p>
@@ -97,7 +97,7 @@ export function MagneticSanctuaryButton({
     <button
       type="button"
       onClick={onClick}
-      className={`group inline-flex items-center gap-3 px-6 sm:px-8 py-3.5 rounded-xl text-sm font-medium transition-[background-color,transform] duration-150 ease-out active:scale-[0.98] cursor-pointer select-none ${
+      className={`group inline-flex min-h-11 items-center gap-3 px-6 sm:px-8 py-3.5 rounded-xl text-sm font-medium transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] motion-reduce:active:scale-100 cursor-pointer select-none ${
         darkMode
           ? 'bg-[#E5A6A6] hover:bg-[#ECB8B8] text-[#120E0F]'
           : 'bg-[#8B4F4F] hover:bg-[#7A4343] text-white'
@@ -136,13 +136,20 @@ export function ThemeToggle({ theme }: { theme: ThemeTokens }) {
       onClick={toggle}
       aria-label={darkMode ? 'Aktifkan Mode Terang' : 'Aktifkan Mode Gelap'}
       title={darkMode ? 'Mode Terang' : 'Mode Gelap'}
-      className={`w-10 h-10 sm:w-9 sm:h-9 rounded-full border inline-flex items-center justify-center transition-colors duration-150 hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] cursor-pointer shrink-0 ${theme.pillSurface}`}
+      className={`relative w-11 h-11 sm:w-10 sm:h-10 rounded-full border inline-flex items-center justify-center transition-[border-color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] cursor-pointer shrink-0 ${theme.pillSurface}`}
     >
-      {darkMode ? (
-        <Sun className="w-4 h-4 text-[#E5A6A6]" />
-      ) : (
-        <Moon className="w-4 h-4 text-[#8B4F4F]" />
-      )}
+      <Sun
+        aria-hidden="true"
+        className={`w-4 h-4 text-[#E5A6A6] transition-[opacity,transform,filter] duration-300 [transition-timing-function:cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none ${
+          darkMode ? 'opacity-100 scale-100 blur-0' : 'opacity-0 scale-[0.25] blur-[4px]'
+        }`}
+      />
+      <Moon
+        aria-hidden="true"
+        className={`absolute w-4 h-4 text-[#8B4F4F] transition-[opacity,transform,filter] duration-300 [transition-timing-function:cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none ${
+          darkMode ? 'opacity-0 scale-[0.25] blur-[4px]' : 'opacity-100 scale-100 blur-0'
+        }`}
+      />
     </button>
   )
 }
@@ -239,20 +246,20 @@ export function DangerConfirmModal({
       <div className="w-12 h-12 mx-auto rounded-full bg-rose-500/15 border border-rose-500/35 flex items-center justify-center text-rose-500">
         <AlertTriangle className="w-5 h-5" />
       </div>
-      <h3 className="text-base sm:text-lg font-semibold break-words">{state?.title}</h3>
-      <p className={`text-xs leading-relaxed ${theme.textMuted}`}>{state?.message}</p>
+      <h3 className="text-base sm:text-lg font-semibold text-balance break-words">{state?.title}</h3>
+      <p className={`text-xs leading-relaxed text-pretty ${theme.textMuted}`}>{state?.message}</p>
       <div className="pt-2 flex flex-col sm:flex-row items-stretch gap-2.5">
         <button
           type="button"
           onClick={onClose}
-          className={`flex-1 min-h-11 py-3 rounded-full border text-xs font-medium cursor-pointer ${theme.pillSurface}`}
+          className={`flex-1 min-h-11 py-3 rounded-xl border text-xs font-medium transition-transform duration-150 active:scale-[0.96] motion-reduce:active:scale-100 cursor-pointer ${theme.pillSurface}`}
         >
           Batal
         </button>
         <button
           type="button"
           onClick={() => state?.onConfirm()}
-          className="flex-1 min-h-11 py-3 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium transition-colors cursor-pointer"
+          className="flex-1 min-h-11 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium transition-[background-color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 cursor-pointer"
         >
           {state?.confirmLabel || 'Hapus'}
         </button>
@@ -284,14 +291,14 @@ export function WhatsAppHelpFab({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#8B4F4F]/10 text-[#8B4F4F] hover:bg-[#8B4F4F] hover:text-white dark:bg-[#E5A6A6]/15 dark:text-[#E5A6A6] dark:hover:bg-[#E5A6A6] dark:hover:text-[#120E0F] transition-colors cursor-pointer"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#8B4F4F]/10 text-[#8B4F4F] hover:bg-[#8B4F4F] hover:text-white dark:bg-[#E5A6A6]/15 dark:text-[#E5A6A6] dark:hover:bg-[#E5A6A6] dark:hover:text-[#120E0F] transition-[background-color,color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 cursor-pointer"
               aria-label="Tutup bantuan"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <p className={`mt-2 text-xs font-light leading-relaxed ${theme.textMuted}`}>
+          <p className={`mt-2 text-xs font-light leading-relaxed text-pretty ${theme.textMuted}`}>
             Hubungi nomor resmi Salsabila Dental Clinic untuk bantuan kode token antrean
             atau jadwal kunjungan:
           </p>
@@ -328,7 +335,7 @@ export function WhatsAppHelpFab({
             href={WA_LINK}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-3.5 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#8B4F4F] hover:bg-[#7A4343] text-white dark:bg-[#E5A6A6] dark:hover:bg-[#ECB8B8] dark:text-[#120E0F] text-xs font-medium transition-colors"
+            className="mt-3.5 w-full min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#8B4F4F] hover:bg-[#7A4343] text-white dark:bg-[#E5A6A6] dark:hover:bg-[#ECB8B8] dark:text-[#120E0F] text-xs font-medium transition-[background-color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100"
           >
             <MessageCircle className="w-3.5 h-3.5" />
             <span>Chat WhatsApp Sekarang</span>
@@ -341,7 +348,7 @@ export function WhatsAppHelpFab({
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className={`inline-flex min-h-11 items-center gap-2.5 px-4 sm:px-5 py-3 rounded-full border text-xs font-medium tracking-[0.02em] transition-colors hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] cursor-pointer ${theme.pillSurface}`}
+        className={`inline-flex min-h-11 items-center gap-2.5 px-4 sm:px-5 py-3 rounded-full border text-xs font-medium tracking-[0.02em] transition-[border-color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] cursor-pointer ${theme.pillSurface}`}
       >
         <MessageCircle className="w-4 h-4 text-[#8B4F4F] dark:text-[#E5A6A6]" />
         <span>Butuh Bantuan?</span>

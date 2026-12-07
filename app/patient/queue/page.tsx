@@ -192,7 +192,7 @@ export default function PatientQueuePage() {
             <ThemeToggle theme={theme} />
             <Link
               href="/patient/login"
-              className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl border text-xs font-medium transition-colors hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] ${theme.pillSurface}`}
+              className={`inline-flex min-h-11 sm:min-h-10 items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl border text-xs font-medium transition-[border-color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] ${theme.pillSurface}`}
             >
               <ArrowLeft className={`w-3.5 h-3.5 ${theme.roseAccent}`} />
               <span>Ganti Kode</span>
@@ -244,7 +244,7 @@ export default function PatientQueuePage() {
                 {myQueue.number}
               </div>
 
-              <p className={`mt-4 text-xs sm:text-sm leading-relaxed ${theme.textMuted}`}>
+              <p className={`mt-4 text-xs sm:text-sm leading-relaxed text-pretty tabular-nums ${theme.textMuted}`}>
                 {isServing
                   ? 'Giliran Anda saat ini. Silakan menuju ruang pemeriksaan.'
                   : isDone
@@ -259,7 +259,7 @@ export default function PatientQueuePage() {
               <button
                 type="button"
                 onClick={() => playChimeAndVoice(myQueue)}
-                className={`inline-flex items-center gap-2 px-4 sm:px-5 py-3 rounded-full border text-xs font-medium transition-colors cursor-pointer ${
+                className={`inline-flex min-h-11 items-center gap-2 px-4 sm:px-5 py-3 rounded-xl border text-xs font-medium transition-[background-color,border-color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 cursor-pointer ${
                   voiceActive
                     ? 'bg-[#8B4F4F] border-[#8B4F4F] text-white dark:bg-[#E5A6A6] dark:border-[#E5A6A6] dark:text-[#120E0F]'
                     : `${theme.pillSurface} hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6]`

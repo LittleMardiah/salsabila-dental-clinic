@@ -17,15 +17,15 @@ export default function PasswordStrength({ value }: { value: string }) {
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-medium text-[var(--pp-secondary)]">Kekuatan kata sandi</span>
-        <span className={`text-[10px] font-semibold ${meta.text}`}>{meta.label}</span>
+        <span className="text-xs font-medium text-[var(--pp-secondary)]">Kekuatan kata sandi</span>
+        <span className={`text-xs font-semibold ${meta.text}`}>{meta.label}</span>
       </div>
 
       <div className="flex items-center gap-1.5" aria-hidden="true">
         {[1, 2, 3, 4].map((segment) => (
           <span
             key={segment}
-            className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${
+            className={`h-1.5 flex-1 rounded-full transition-colors duration-200 ${
               segment <= score && score > 0 ? meta.bar : 'bg-[var(--pp-soft)]'
             }`}
           />
@@ -38,8 +38,8 @@ export default function PasswordStrength({ value }: { value: string }) {
           return (
             <span
               key={rule.key}
-              className={`flex items-center gap-1.5 text-[10px] transition-colors ${
-                passed ? 'font-medium text-emerald-600 dark:text-emerald-300' : 'text-[var(--pp-secondary)]'
+              className={`flex items-center gap-1.5 text-xs transition-colors ${
+                passed ? 'font-medium text-emerald-700 dark:text-emerald-300' : 'text-[var(--pp-secondary)]'
               }`}
             >
               <span className="font-mono-tech">{passed ? '✓' : '○'}</span>

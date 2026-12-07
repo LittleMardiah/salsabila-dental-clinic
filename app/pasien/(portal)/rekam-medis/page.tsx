@@ -94,10 +94,10 @@ export default function PasienRekamMedisPage() {
             <p className="text-xs font-medium text-[var(--pp-accent)]">
               Arsip Rekam Medis
             </p>
-            <h1 className="font-editorial text-2xl font-semibold text-[var(--pp-text)]">
+            <h1 className="font-editorial text-2xl font-semibold text-balance text-[var(--pp-text)]">
               Belum Ada Riwayat Berobat
             </h1>
-            <p className="text-xs leading-relaxed text-[var(--pp-secondary)]">
+            <p className="text-xs leading-relaxed text-pretty text-[var(--pp-secondary)]">
               Peta kondisi gigi, diagnosa, dan dokumentasi foto akan terisi otomatis setelah kunjungan
               pertama Anda di klinik. Data ini dicatat langsung oleh dokter.
             </p>
@@ -192,7 +192,7 @@ export default function PasienRekamMedisPage() {
                         key={photo.id}
                         type="button"
                         onClick={() => openPhotos(visit, index)}
-                        className="group relative h-24 overflow-hidden rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] text-left transition-colors hover:border-[var(--pp-accent)]"
+                        className="group relative h-24 overflow-hidden rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] text-left outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10 transition-transform duration-150 active:scale-[0.96] motion-reduce:active:scale-100"
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img

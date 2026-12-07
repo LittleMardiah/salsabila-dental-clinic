@@ -89,11 +89,11 @@ export default function PatientLogin() {
             </span>
           </div>
 
-          <h1 className="mt-4 text-2xl sm:text-4xl font-semibold tracking-tight">
+          <h1 className="mt-4 text-2xl sm:text-4xl font-semibold tracking-tight text-balance">
             Masukkan <span className={theme.roseAccent}>Kode Antrean</span>
           </h1>
 
-          <p className={`mt-2.5 text-xs sm:text-sm font-normal leading-relaxed ${theme.textMuted}`}>
+          <p className={`mt-2.5 text-xs sm:text-sm font-normal leading-relaxed text-pretty ${theme.textMuted}`}>
             Gunakan 6 karakter token yang Anda terima dari staf klinik saat pendaftaran.
           </p>
 
@@ -126,7 +126,7 @@ export default function PatientLogin() {
             <button
               type="submit"
               disabled={loading || code.length !== 6}
-              className="w-full py-4 rounded-full bg-[#8B4F4F] hover:bg-[#7A4343] text-white dark:bg-[#E5A6A6] dark:hover:bg-[#ECB8B8] dark:text-[#120E0F] text-sm font-medium inline-flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full min-h-11 py-4 rounded-xl bg-[#8B4F4F] hover:bg-[#7A4343] text-white dark:bg-[#E5A6A6] dark:hover:bg-[#ECB8B8] dark:text-[#120E0F] text-sm font-medium inline-flex items-center justify-center gap-2.5 transition-[background-color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
             >
               {loading ? (
                 <>

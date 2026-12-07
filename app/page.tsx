@@ -79,7 +79,7 @@ export default function Home() {
           <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 shrink-0">
             <Link
               href="/pasien"
-              className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl border text-xs font-medium transition-colors duration-150 hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] cursor-pointer shrink-0 whitespace-nowrap ${theme.pillSurface}`}
+              className={`inline-flex min-h-11 sm:min-h-10 items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl border text-xs font-medium transition-[border-color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] cursor-pointer shrink-0 whitespace-nowrap ${theme.pillSurface}`}
             >
               <UserRound className={`w-3.5 h-3.5 shrink-0 ${theme.roseAccent}`} />
               <span className="hidden sm:inline">Portal Pasien</span>
@@ -88,7 +88,7 @@ export default function Home() {
             <ThemeToggle theme={theme} />
             <Link
               href="/admin/login"
-              className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl border text-xs font-medium transition-colors duration-150 hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] cursor-pointer shrink-0 whitespace-nowrap ${theme.pillSurface}`}
+              className={`inline-flex min-h-11 sm:min-h-10 items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl border text-xs font-medium transition-[border-color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] cursor-pointer shrink-0 whitespace-nowrap ${theme.pillSurface}`}
             >
               <Lock className={`w-3.5 h-3.5 shrink-0 ${theme.roseAccent}`} />
               <span>Admin</span>
@@ -109,12 +109,12 @@ export default function Home() {
               <span className="w-5 sm:w-6 h-px bg-[#D08080]/70" />
             </div>
 
-            <h1 className="mt-6 sm:mt-7 font-editorial text-4xl sm:text-6xl md:text-7xl lg:text-[82px] font-normal leading-[1.05] tracking-[-0.02em]">
+            <h1 className="mt-6 sm:mt-7 font-editorial text-4xl sm:text-6xl md:text-7xl lg:text-[82px] font-normal leading-[1.05] tracking-[-0.02em] text-balance">
               Perawatan Gigi{' '}
               <SanctuaryShimmerSpan darkMode={darkMode}>Tenang &amp; Presisi</SanctuaryShimmerSpan>
             </h1>
 
-            <p className={`mt-5 sm:mt-7 max-w-xl mx-auto text-xs sm:text-sm md:text-base font-light leading-[1.85] ${theme.textMuted}`}>
+            <p className={`mt-5 sm:mt-7 max-w-xl mx-auto text-xs sm:text-sm md:text-base font-light leading-[1.85] text-pretty ${theme.textMuted}`}>
               Layanan perawatan gigi profesional bersama drg. Salsabila—dengan pemantauan
               antrean langsung dari ponsel dan rekam medis yang tersimpan rapi.
             </p>
@@ -215,11 +215,11 @@ export default function Home() {
                   Pertanyaan umum
                 </span>
               </div>
-              <h2 className="font-editorial text-3xl sm:text-4xl font-normal leading-[1.15]">
+              <h2 className="font-editorial text-3xl sm:text-4xl font-normal leading-[1.15] text-balance">
                 Informasi <SanctuaryShimmerSpan darkMode={darkMode}>Kunjungan</SanctuaryShimmerSpan>{' '}
                 Pasien
               </h2>
-              <p className={`text-xs sm:text-sm font-light leading-[1.8] ${theme.textMuted}`}>
+              <p className={`text-xs sm:text-sm font-light leading-[1.8] text-pretty ${theme.textMuted}`}>
                 Semua yang perlu Anda ketahui mengenai alur kode antrean dan kenyamanan
                 perawatan di klinik.
               </p>
@@ -234,7 +234,7 @@ export default function Home() {
                       type="button"
                       onClick={() => setOpenFaqNum(isOpen ? null : item.num)}
                       aria-expanded={isOpen}
-                      className="w-full flex items-start justify-between gap-4 sm:gap-6 text-left group cursor-pointer"
+                      className="w-full min-h-11 flex items-start justify-between gap-4 sm:gap-6 text-left group cursor-pointer"
                     >
                       <div className="flex items-baseline gap-4 sm:gap-7 min-w-0">
                         <span

@@ -46,10 +46,10 @@ export default function PatientAuthShell({ eyebrow, title, subtitle, backHref, b
             <div className="h-[1.5px] w-12 bg-[var(--pp-accent)]" />
             <div className="space-y-3">
               <p className="text-xs font-medium text-[var(--pp-accent)]">Ruang Pasien Salsa Dental</p>
-              <h2 className="font-editorial text-[40px] font-semibold leading-[1.08] tracking-tight text-[var(--pp-text)]">
+              <h2 className="font-editorial text-[40px] font-semibold leading-[1.08] tracking-tight text-balance text-[var(--pp-text)]">
                 Riwayat perawatan gigi dalam satu <span className="font-normal italic text-[var(--pp-accent)]">genggaman</span>
               </h2>
-              <p className="max-w-[380px] text-xs leading-relaxed text-[var(--pp-secondary)]">
+              <p className="max-w-[380px] text-xs leading-relaxed text-pretty text-[var(--pp-secondary)]">
                 Pantau antrean, buka riwayat perawatan, dan siapkan kontrol berikutnya — tanpa perlu menghubungi klinik untuk hal yang bisa Anda lihat sendiri.
               </p>
             </div>
@@ -75,7 +75,7 @@ export default function PatientAuthShell({ eyebrow, title, subtitle, backHref, b
         <div className="flex min-h-[calc(100dvh-4rem)] w-full flex-col lg:min-h-0 lg:flex-1 lg:py-8">
           <div className="flex items-center justify-between gap-3 pb-5 lg:pb-6">
             {backHref ? (
-              <Link href={backHref} className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--pp-secondary)] transition-colors hover:text-[var(--pp-text)]">
+              <Link href={backHref} className="inline-flex min-h-11 sm:min-h-10 items-center gap-1.5 text-xs font-medium text-[var(--pp-secondary)] transition-colors hover:text-[var(--pp-text)]">
                 <ArrowLeft className="h-3.5 w-3.5" />
                 {backLabel}
               </Link>
@@ -89,8 +89,8 @@ export default function PatientAuthShell({ eyebrow, title, subtitle, backHref, b
             <div className="pp-reveal w-full max-w-lg lg:mx-0 lg:max-w-[452px] lg:rounded-[30px] lg:border lg:border-[var(--pp-hairline)] lg:bg-[var(--pp-elevated)] lg:p-8 lg:shadow-[var(--pp-shadow)]">
               <div className="mb-5 space-y-1.5 lg:mb-6">
                 <p className="text-xs font-medium text-[var(--pp-accent)]">{eyebrow}</p>
-                <h1 className="font-editorial text-[32px] font-semibold leading-tight tracking-tight text-[var(--pp-text)] lg:text-[34px]">{title}</h1>
-                <p className="text-xs leading-relaxed text-[var(--pp-secondary)]">{subtitle}</p>
+                <h1 className="font-editorial text-[32px] font-semibold leading-tight tracking-tight text-balance text-[var(--pp-text)] lg:text-[34px]">{title}</h1>
+                <p className="text-xs leading-relaxed text-pretty text-[var(--pp-secondary)]">{subtitle}</p>
               </div>
               {children}
             </div>
