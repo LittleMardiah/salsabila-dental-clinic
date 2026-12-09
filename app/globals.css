@@ -296,27 +296,46 @@ html.dark .pp-accent-btn:hover:not(:disabled) {
 
 /* Smooth anchor scrolling & per-letter wave hover on Landing Page */
 @media (prefers-reduced-motion: no-preference) {
-  html {
+  html:not([data-inertia-scroll='true']) {
     scroll-behavior: smooth;
   }
+}
+
+/* Transparent top-of-hero header contrast overrides (scoped strictly to landing page) */
+.landing-hero-header-top a span {
+  color: #FAF7F5;
+}
+.landing-hero-header-top a span span {
+  color: #F0BABA;
+}
+.landing-hero-header-top .landing-theme-slot button {
+  background-color: rgba(20, 13, 14, 0.34);
+  border-color: rgba(250, 247, 245, 0.28);
+  color: #FAF7F5;
+  box-shadow: none;
+}
+.landing-hero-header-top .landing-theme-slot button svg {
+  color: #F0BABA;
 }
 
 .landing-wave {
   display: inline-flex;
   align-items: baseline;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 .landing-wave-char {
   position: relative;
   display: inline-flex;
   overflow: hidden;
-  line-height: 1.2;
+  padding-block: 0.12em;
+  margin-block: -0.12em;
+  line-height: 1.25;
 }
 .landing-wave-top,
 .landing-wave-bottom {
   display: inline-block;
-  transition: transform 0.54s cubic-bezier(0.22, 1, 0.36, 1);
-  transition-delay: calc(var(--char-i, 0) * 26ms);
+  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: calc(var(--char-i, 0) * 24ms);
   will-change: transform;
 }
 .landing-wave-bottom {
@@ -324,11 +343,22 @@ html.dark .pp-accent-btn:hover:not(:disabled) {
   left: 0;
   top: 100%;
   width: 100%;
+  padding-block: 0.12em;
 }
 @keyframes landingWaveEnter {
   from {
     transform: translateY(100%);
-    opacity: 0.25;
+    opacity: 0.2;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes landingWordRise {
+  from {
+    transform: translateY(65%);
+    opacity: 0;
   }
   to {
     transform: translateY(0);
@@ -337,8 +367,32 @@ html.dark .pp-accent-btn:hover:not(:disabled) {
 }
 @media (prefers-reduced-motion: no-preference) {
   .landing-wave-switching .landing-wave-top {
-    animation: landingWaveEnter 0.44s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    animation-delay: calc(var(--char-i, 0) * 20ms);
+    animation: landingWaveEnter 0.46s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(var(--char-i, 0) * 18ms);
+  }
+  .landing-lang-char-wrap {
+    display: inline-block;
+    overflow: hidden;
+    vertical-align: bottom;
+    padding-block: 0.16em;
+    margin-block: -0.16em;
+  }
+  .landing-lang-char {
+    display: inline-block;
+    animation: landingWaveEnter 0.46s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(var(--char-i, 0) * 15ms);
+  }
+  .landing-lang-word-wrap {
+    display: inline-block;
+    overflow: hidden;
+    vertical-align: bottom;
+    padding-block: 0.14em;
+    margin-block: -0.14em;
+  }
+  .landing-lang-word {
+    display: inline-block;
+    animation: landingWordRise 0.44s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(var(--word-i, 0) * 16ms);
   }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -362,7 +416,9 @@ html.dark .pp-accent-btn:hover:not(:disabled) {
   .pp-splash-bar,
   .animate-pulse,
   .animate-ping,
-  .landing-wave-switching .landing-wave-top {
+  .landing-wave-switching .landing-wave-top,
+  .landing-lang-char,
+  .landing-lang-word {
     animation: none !important;
   }
   .patient-portal,

@@ -3,6 +3,7 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import Image from 'next/image'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -16,6 +17,7 @@ import {
   UserRound,
 } from 'lucide-react'
 import { LANDING_COPY, type LandingLang } from '@/lib/landing-copy'
+import { useInertiaScroll } from '@/lib/use-inertia-scroll'
 import {
   useDarkMode,
   SanctuaryBrand,
@@ -31,6 +33,10 @@ type PublicStatus = {
   totalToday: number
 }
 
+/**
+ * Interactive dual-layer per-letter wave for nav links, buttons, and CTAs.
+ * Triggers on hover AND on ID <-> EN language switches.
+ */
 function WaveText({
   text,
   switchKey = 0,
@@ -68,11 +74,88 @@ function WaveText({
   )
 }
 
+/**
+ * Per-letter wave for headings, eyebrows, and titles when switching ID <-> EN.
+ * Renders plain text on initial load (switchKey === 0) for zero initial DOM overhead.
+ */
+function LangWaveChars({
+  text,
+  switchKey,
+}: {
+  text: string
+  switchKey: number
+}) {
+  if (switchKey === 0) return <>{text}</>
+  const words = text.split(' ')
+  let charIndex = 0
+  return (
+    <span key={switchKey} className="inline">
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">
+        {words.map((word, wIdx) => (
+          <span key={`${wIdx}-${word}`} className="inline-block whitespace-nowrap">
+            {Array.from(word).map((ch, cIdx) => {
+              const i = Math.min(charIndex++, 20)
+              return (
+                <span key={`${cIdx}-${ch}`} className="landing-lang-char-wrap">
+                  <span
+                    className="landing-lang-char"
+                    style={{ '--char-i': i } as CSSProperties}
+                  >
+                    {ch}
+                  </span>
+                </span>
+              )
+            })}
+            {wIdx < words.length - 1 ? '\u00A0' : ''}
+          </span>
+        ))}
+      </span>
+    </span>
+  )
+}
+
+/**
+ * Per-word wave for longer subtitles, descriptions, testimonials, and Q&A answers
+ * when switching ID <-> EN — keeps DOM node count lean and animations silky at 60fps.
+ */
+function LangWaveWords({
+  text,
+  switchKey,
+}: {
+  text: string
+  switchKey: number
+}) {
+  if (switchKey === 0) return <>{text}</>
+  const words = text.split(' ')
+  return (
+    <span key={switchKey} className="inline">
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">
+        {words.map((word, idx) => (
+          <span key={`${idx}-${word}`}>
+            <span className="landing-lang-word-wrap">
+              <span
+                className="landing-lang-word"
+                style={{ '--word-i': Math.min(idx, 18) } as CSSProperties}
+              >
+                {word}
+              </span>
+            </span>
+            {idx < words.length - 1 ? ' ' : ''}
+          </span>
+        ))}
+      </span>
+    </span>
+  )
+}
+
 export default function Home() {
   const router = useRouter()
   const { darkMode, theme } = useDarkMode()
   const [lang, setLang] = useState<LandingLang>('id')
   const [langEpoch, setLangEpoch] = useState(0)
+  const [atTop, setAtTop] = useState(true)
   const [openFaqNum, setOpenFaqNum] = useState<string | null>('01')
   const [selectedTooth, setSelectedTooth] = useState<string>('11')
   const [activeServiceNum, setActiveServiceNum] = useState<string | null>(null)
@@ -84,6 +167,9 @@ export default function Home() {
     totalToday: 0,
   })
   const [statusLoaded, setStatusLoaded] = useState(false)
+
+  // Smooth inertia scroll on desktop (auto-disabled on touch & reduced-motion)
+  useInertiaScroll(84)
 
   // Scroll-driven "Biang Lala" (Ferris-wheel) state for #keunggulan
   const whySectionRef = useRef<HTMLElement | null>(null)
@@ -148,21 +234,24 @@ export default function Home() {
     }
   }, [])
 
-  // Responsive scroll-driven Ferris-wheel ("Biang Lala") progression for #keunggulan
+  // Track top-of-page transparency + Ferris-wheel ("Biang Lala") progression for #keunggulan
   useEffect(() => {
     if (typeof window === 'undefined') return
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    if (reducedMotion.matches) {
-      setWhyDrift(0)
-      setCardCovers([0, 0])
-      return
-    }
 
     let frameId = 0
     const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 
     const updateMotion = () => {
       frameId = 0
+      setAtTop(window.scrollY < 32)
+
+      if (reducedMotion.matches) {
+        setWhyDrift(0)
+        setCardCovers([0, 0])
+        return
+      }
+
       const section = whySectionRef.current
       if (!section) return
 
@@ -172,7 +261,6 @@ export default function Home() {
       const progress = clamp01((viewportH - rect.top) / (rect.height + viewportH))
       setWhyDrift(Math.round((progress - 0.5) * 76))
 
-      // Disable sticky recede transforms on small mobile screens so layout stays crisp & compact
       if (viewportW < 768) {
         setCardCovers([0, 0])
         return
@@ -186,7 +274,6 @@ export default function Home() {
       let c2 = 0
 
       if (r1 && r2) {
-        // As card 2 rises from viewport bottom toward card 1's sticky top (~96px), card 1 recedes smoothly
         const span = Math.max(240, viewportH * 0.65)
         c1 = clamp01((r1.top + span - r2.top) / span)
       }
@@ -233,16 +320,19 @@ export default function Home() {
       </a>
 
       {/* ================================================================
-          STICKY EDITORIAL HEADER — Compact & Clip-Free from 320px to 1440px
+          FIXED EDITORIAL HEADER — Transparent over Full-Bleed Hero at scrollY=0,
+          glides smoothly into frosted glass once scrolled.
       ================================================================ */}
       <header
-        className={`sticky top-0 z-40 w-full shrink-0 backdrop-blur-md transition-colors duration-200 ${
-          darkMode
-            ? 'bg-[#120E0F]/90 border-b border-[#F6EFEA]/[0.07]'
-            : 'bg-[#FAF7F5]/90 border-b border-[#221A1B]/[0.07]'
+        className={`fixed top-0 inset-x-0 z-40 w-full transition-[background-color,border-color,backdrop-filter] duration-300 ${
+          atTop
+            ? 'landing-hero-header-top bg-transparent border-b border-transparent'
+            : darkMode
+              ? 'bg-[#120E0F]/90 backdrop-blur-md border-b border-[#F6EFEA]/[0.07]'
+              : 'bg-[#FAF7F5]/90 backdrop-blur-md border-b border-[#221A1B]/[0.07]'
         }`}
       >
-        <div className={`${containerClass} py-2.5 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4 min-w-0`}>
+        <div className={`${containerClass} py-3 sm:py-4 flex items-center justify-between gap-2 sm:gap-4 min-w-0`}>
           <div className="min-w-0 shrink">
             <SanctuaryBrand href="/" />
           </div>
@@ -255,7 +345,11 @@ export default function Home() {
               <a
                 key={nav.href}
                 href={nav.href}
-                className={`landing-wave-trigger py-1 transition-colors ${theme.textMuted} hover:text-[#8B4F4F] dark:hover:text-[#E5A6A6]`}
+                className={`landing-wave-trigger py-1 transition-colors ${
+                  atTop
+                    ? 'text-[#EFE4E5] hover:text-[#F0BABA]'
+                    : `${theme.textMuted} hover:text-[#8B4F4F] dark:hover:text-[#E5A6A6]`
+                }`}
               >
                 <WaveText text={nav.label} switchKey={langEpoch} />
               </a>
@@ -267,7 +361,11 @@ export default function Home() {
             <div
               role="group"
               aria-label={copy.langAria}
-              className={`inline-flex items-center rounded-full border p-0.5 text-[11px] font-medium shrink-0 ${theme.pillSurface}`}
+              className={`inline-flex items-center rounded-full border p-0.5 text-[11px] font-medium shrink-0 transition-colors ${
+                atTop
+                  ? 'bg-[#140D0E]/35 border-[#FAF7F5]/25 text-[#FAF7F5]'
+                  : theme.pillSurface
+              }`}
             >
               <button
                 type="button"
@@ -275,10 +373,14 @@ export default function Home() {
                 aria-pressed={lang === 'id'}
                 className={`min-h-8 min-w-7 sm:min-w-8 px-1.5 sm:px-2 rounded-full transition-colors cursor-pointer ${
                   lang === 'id'
-                    ? darkMode
-                      ? 'bg-[#E5A6A6] text-[#120E0F] font-semibold'
-                      : 'bg-[#8B4F4F] text-[#FAF7F5] font-semibold'
-                    : `${theme.textMuted} hover:text-[#8B4F4F] dark:hover:text-[#E5A6A6]`
+                    ? atTop
+                      ? 'bg-[#E5A6A6] text-[#140D0E] font-semibold'
+                      : darkMode
+                        ? 'bg-[#E5A6A6] text-[#120E0F] font-semibold'
+                        : 'bg-[#8B4F4F] text-[#FAF7F5] font-semibold'
+                    : atTop
+                      ? 'text-[#EFE4E5] hover:text-[#F0BABA]'
+                      : `${theme.textMuted} hover:text-[#8B4F4F] dark:hover:text-[#E5A6A6]`
                 }`}
               >
                 ID
@@ -289,10 +391,14 @@ export default function Home() {
                 aria-pressed={lang === 'en'}
                 className={`min-h-8 min-w-7 sm:min-w-8 px-1.5 sm:px-2 rounded-full transition-colors cursor-pointer ${
                   lang === 'en'
-                    ? darkMode
-                      ? 'bg-[#E5A6A6] text-[#120E0F] font-semibold'
-                      : 'bg-[#8B4F4F] text-[#FAF7F5] font-semibold'
-                    : `${theme.textMuted} hover:text-[#8B4F4F] dark:hover:text-[#E5A6A6]`
+                    ? atTop
+                      ? 'bg-[#E5A6A6] text-[#140D0E] font-semibold'
+                      : darkMode
+                        ? 'bg-[#E5A6A6] text-[#120E0F] font-semibold'
+                        : 'bg-[#8B4F4F] text-[#FAF7F5] font-semibold'
+                    : atTop
+                      ? 'text-[#EFE4E5] hover:text-[#F0BABA]'
+                      : `${theme.textMuted} hover:text-[#8B4F4F] dark:hover:text-[#E5A6A6]`
                 }`}
               >
                 EN
@@ -301,23 +407,39 @@ export default function Home() {
 
             <Link
               href="/pasien"
-              className={`group inline-flex min-h-10 items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-full border text-xs font-medium transition-[border-color,background-color,transform] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] motion-reduce:active:scale-100 hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] cursor-pointer shrink-0 whitespace-nowrap ${theme.pillSurface}`}
+              className={`group inline-flex min-h-10 items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-full border text-xs font-medium transition-[border-color,background-color,color,transform] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] motion-reduce:active:scale-100 cursor-pointer shrink-0 whitespace-nowrap ${
+                atTop
+                  ? 'bg-[#140D0E]/35 border-[#FAF7F5]/25 text-[#FAF7F5] hover:border-[#F0BABA]'
+                  : `${theme.pillSurface} hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6]`
+              }`}
             >
-              <UserRound className={`w-3.5 h-3.5 shrink-0 ${theme.roseAccent}`} strokeWidth={1.6} />
+              <UserRound
+                className={`w-3.5 h-3.5 shrink-0 ${atTop ? 'text-[#F0BABA]' : theme.roseAccent}`}
+                strokeWidth={1.6}
+              />
               <span className="hidden sm:inline">
                 <WaveText text={copy.header.patientPortal} switchKey={langEpoch} />
               </span>
               <span className="sm:hidden">{copy.header.patientShort}</span>
             </Link>
 
-            <ThemeToggle theme={theme} />
+            <div className="landing-theme-slot shrink-0">
+              <ThemeToggle theme={theme} />
+            </div>
 
             <Link
               href="/admin/login"
               aria-label={copy.header.admin}
-              className={`group inline-flex min-h-10 min-w-10 sm:min-w-0 items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-full border text-xs font-medium transition-[border-color,background-color,transform] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] motion-reduce:active:scale-100 hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] cursor-pointer shrink-0 whitespace-nowrap ${theme.pillSurface}`}
+              className={`group inline-flex min-h-10 min-w-10 sm:min-w-0 items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-full border text-xs font-medium transition-[border-color,background-color,color,transform] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] motion-reduce:active:scale-100 cursor-pointer shrink-0 whitespace-nowrap ${
+                atTop
+                  ? 'bg-[#140D0E]/35 border-[#FAF7F5]/25 text-[#FAF7F5] hover:border-[#F0BABA]'
+                  : `${theme.pillSurface} hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6]`
+              }`}
             >
-              <Lock className={`w-3.5 h-3.5 shrink-0 ${theme.roseAccent}`} strokeWidth={1.6} />
+              <Lock
+                className={`w-3.5 h-3.5 shrink-0 ${atTop ? 'text-[#F0BABA]' : theme.roseAccent}`}
+                strokeWidth={1.6}
+              />
               <span className="hidden sm:inline">
                 <WaveText text={copy.header.admin} switchKey={langEpoch} />
               </span>
@@ -328,27 +450,38 @@ export default function Home() {
 
       <main id="konten-utama" className="relative z-10 flex-1 flex flex-col">
         {/* ================================================================
-            SECTION 1 — EXPANSIVE HERO (Compact on Mobile, Cinematic on Desktop)
+            SECTION 1 — TRUE FULL-BLEED 100svh HERO + TYPOGRAPHIC ACTIONS
+            Photography begins at y=0 behind the transparent navbar.
         ================================================================ */}
-        <section className="relative w-full min-h-[74svh] sm:min-h-[86svh] lg:min-h-[90svh] bg-[#221719] text-[#FAF7F5] flex flex-col justify-between overflow-hidden">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+        <section className="relative w-full min-h-[100svh] bg-[#221719] text-[#FAF7F5] flex flex-col justify-between overflow-hidden">
+          <Image
             src="/images/hero-smile.jpg"
             alt={copy.hero.imgAlt}
-            className="absolute inset-0 h-full w-full object-cover object-[74%_24%] sm:object-center"
+            fill
+            priority
+            quality={95}
+            sizes="100vw"
+            className="object-cover object-[74%_24%] sm:object-center"
+          />
+          {/* Top scrim so the transparent navbar stays effortlessly legible */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#140C0E]/72 via-[#140C0E]/28 to-transparent"
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-[#1A1113]/92 via-[#1A1113]/68 to-[#1A1113]/18 sm:via-[#1A1113]/52 sm:to-transparent"
+            className="absolute inset-0 bg-gradient-to-r from-[#1A1113]/90 via-[#1A1113]/62 to-[#1A1113]/14 sm:via-[#1A1113]/48 sm:to-transparent"
           />
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#1A1113]/92 via-[#1A1113]/40 to-transparent"
+            className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#1A1113]/92 via-[#1A1113]/38 to-transparent"
           />
 
-          <div className={`relative z-10 w-full ${containerClass} pt-10 sm:pt-20 lg:pt-24 pb-8 sm:pb-12 flex-1 flex flex-col justify-center animate-view-enter`}>
-            <div className="max-w-3xl space-y-5 sm:space-y-7">
-              <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-[#FAF7F5]/20 bg-[#1A1113]/48 backdrop-blur-sm px-3 py-1.5 text-xs font-medium text-[#FAF7F5]">
+          <div
+            className={`relative z-10 w-full ${containerClass} pt-24 sm:pt-32 lg:pt-36 pb-10 sm:pb-14 flex-1 flex flex-col justify-center animate-view-enter`}
+          >
+            <div className="max-w-3xl space-y-6 sm:space-y-8">
+              <div className="inline-flex flex-wrap items-center gap-2 text-xs font-medium text-[#FAF7F5]">
                 <span className="relative flex h-2 w-2 shrink-0">
                   {status.isOpen && (
                     <span
@@ -362,45 +495,64 @@ export default function Home() {
                     }`}
                   />
                 </span>
-                <span>{status.isOpen ? copy.hero.open : copy.hero.closed}</span>
+                <span>
+                  <LangWaveChars
+                    text={status.isOpen ? copy.hero.open : copy.hero.closed}
+                    switchKey={langEpoch}
+                  />
+                </span>
                 <span className="text-[#FAF7F5]/45" aria-hidden="true">·</span>
-                <span className="text-[#E5A6A6]">drg. Salsabila</span>
+                <span className="text-[#F0BABA]">drg. Salsabila</span>
               </div>
 
-              <h1 className="text-[36px] sm:text-6xl lg:text-[78px] xl:text-[84px] font-medium leading-[1.03] tracking-[-0.03em] text-balance text-[#FAF7F5]">
-                {copy.hero.line1}
-                <span className="block mt-0.5 sm:mt-1">{copy.hero.line2}</span>
+              <h1 className="text-[38px] sm:text-6xl lg:text-[78px] xl:text-[84px] font-medium leading-[1.1] tracking-[-0.03em] text-balance text-[#FAF7F5]">
+                <LangWaveChars text={copy.hero.line1} switchKey={langEpoch} />
+                <span className="block mt-1">
+                  <LangWaveChars text={copy.hero.line2} switchKey={langEpoch} />
+                </span>
                 <span className="block font-editorial italic font-normal text-[#F0BABA] text-[1.12em]">
-                  {copy.hero.accentLine}
+                  <LangWaveChars text={copy.hero.accentLine} switchKey={langEpoch} />
                 </span>
               </h1>
 
-              <div className="sm:pl-14 lg:pl-28 max-w-2xl space-y-5 pt-0.5">
+              <div className="sm:pl-14 lg:pl-28 max-w-2xl space-y-6 pt-1">
                 <p className="text-sm sm:text-base lg:text-lg leading-relaxed text-pretty text-[#EFE4E5]">
-                  {copy.hero.subtitle}
+                  <LangWaveWords text={copy.hero.subtitle} switchKey={langEpoch} />
                 </p>
 
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3.5">
+                {/* Clean Typographic Bracket Actions (Zero Heavy Boxes Covering the Photo) */}
+                <div className="flex flex-wrap items-center gap-x-7 gap-y-3 pt-1">
                   <button
                     type="button"
                     onClick={() => router.push('/patient/login')}
-                    className="group inline-flex min-h-12 w-full sm:w-auto items-center justify-between sm:justify-center gap-3.5 pl-5 sm:pl-6 pr-2.5 py-2 rounded-full bg-[#E5A6A6] hover:bg-[#ECB8B8] text-[#140D0E] text-sm font-medium transition-[background-color,transform] duration-200 active:scale-[0.97] motion-reduce:active:scale-100 cursor-pointer select-none"
+                    className="group inline-flex min-h-11 items-center gap-2 py-1 text-sm sm:text-base font-medium text-[#F0BABA] hover:text-[#FAF7F5] transition-colors duration-200 cursor-pointer select-none"
                   >
-                    <WaveText text={copy.hero.primaryCta} switchKey={langEpoch} />
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#140D0E]/12 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none"
-                    >
-                      <ArrowUpRight className="w-4 h-4" strokeWidth={1.75} />
+                    <span aria-hidden="true" className="font-mono-tech text-xs opacity-70">
+                      (
+                    </span>
+                    <span className="landing-link-underline inline-flex items-center gap-1.5">
+                      <WaveText text={copy.hero.primaryCta} switchKey={langEpoch} />
+                      <ArrowUpRight className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none" />
+                    </span>
+                    <span aria-hidden="true" className="font-mono-tech text-xs opacity-70">
+                      )
                     </span>
                   </button>
 
                   <Link
                     href="/pasien"
-                    className="group inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-2 px-5 sm:px-6 py-3 rounded-full border border-[#FAF7F5]/30 bg-[#1A1113]/45 hover:bg-[#1A1113]/70 text-[#FAF7F5] text-sm font-medium transition-[background-color,border-color,transform] duration-200 active:scale-[0.97] motion-reduce:active:scale-100"
+                    className="group inline-flex min-h-11 items-center gap-2 py-1 text-sm sm:text-base font-medium text-[#FAF7F5]/90 hover:text-[#F0BABA] transition-colors duration-200"
                   >
-                    <WaveText text={copy.hero.secondaryCta} switchKey={langEpoch} />
-                    <ArrowRight className="w-4 h-4 shrink-0 text-[#E5A6A6]" strokeWidth={1.6} />
+                    <span aria-hidden="true" className="font-mono-tech text-xs opacity-60">
+                      (
+                    </span>
+                    <span className="landing-link-underline inline-flex items-center gap-1.5">
+                      <WaveText text={copy.hero.secondaryCta} switchKey={langEpoch} />
+                      <ArrowRight className="w-4 h-4 shrink-0 text-[#F0BABA] transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                    </span>
+                    <span aria-hidden="true" className="font-mono-tech text-xs opacity-60">
+                      )
+                    </span>
                   </Link>
                 </div>
               </div>
@@ -408,7 +560,7 @@ export default function Home() {
           </div>
 
           {/* Integrated Bottom Live Queue Bar */}
-          <div className="relative z-10 w-full border-t border-[#FAF7F5]/14 bg-[#1A1113]/62 backdrop-blur-md">
+          <div className="relative z-10 w-full border-t border-[#FAF7F5]/14 bg-[#1A1113]/56 backdrop-blur-md">
             <div className={`${containerClass} py-3.5 sm:py-4 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 items-center`}>
               <div className="min-w-0">
                 <span className="inline-flex items-center gap-1.5 text-xs text-[#E5A6A6]">
@@ -417,7 +569,9 @@ export default function Home() {
                       isActivelyServing ? 'animate-pulse' : ''
                     }`}
                   />
-                  <span>{copy.hero.serving}</span>
+                  <span>
+                    <LangWaveChars text={copy.hero.serving} switchKey={langEpoch} />
+                  </span>
                 </span>
                 <div className="mt-0.5 font-editorial text-2xl sm:text-3xl leading-none tabular-nums text-[#FAF7F5]">
                   {status.servingNumber || '—'}
@@ -425,14 +579,18 @@ export default function Home() {
               </div>
 
               <div className="min-w-0">
-                <span className="block text-xs text-[#D5C3C5]">{copy.hero.waiting}</span>
+                <span className="block text-xs text-[#D5C3C5]">
+                  <LangWaveChars text={copy.hero.waiting} switchKey={langEpoch} />
+                </span>
                 <div className="mt-0.5 font-editorial text-2xl sm:text-3xl leading-none tabular-nums text-[#FAF7F5]">
                   {String(status.waitingCount).padStart(2, '0')}
                 </div>
               </div>
 
               <div className="min-w-0">
-                <span className="block text-xs text-[#D5C3C5]">{copy.hero.totalToday}</span>
+                <span className="block text-xs text-[#D5C3C5]">
+                  <LangWaveChars text={copy.hero.totalToday} switchKey={langEpoch} />
+                </span>
                 <div className="mt-0.5 font-editorial text-2xl sm:text-3xl leading-none tabular-nums text-[#FAF7F5]">
                   {String(status.totalToday).padStart(2, '0')}
                 </div>
@@ -441,7 +599,7 @@ export default function Home() {
               <div className="min-w-0 sm:text-right">
                 <Link
                   href="/patient/login"
-                  className="group inline-flex min-h-10 items-center gap-1.5 text-xs font-medium text-[#E5A6A6]"
+                  className="group inline-flex min-h-10 items-center gap-1.5 text-xs font-medium text-[#F0BABA]"
                 >
                   <WaveText
                     text={statusLoaded ? copy.hero.checkToken : copy.hero.syncing}
@@ -457,22 +615,25 @@ export default function Home() {
         {/* ================================================================
             SECTION 2 — EDITORIAL STATEMENT & CLINIC ROOM (#tentang)
         ================================================================ */}
-        <section id="tentang" className="scroll-mt-20 w-full py-12 sm:py-24 lg:py-32">
+        <section id="tentang" className="scroll-mt-20 w-full py-14 sm:py-24 lg:py-32">
           <div className={`${containerClass} space-y-10 sm:space-y-16 lg:space-y-20`}>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8 items-start">
               <div className="lg:col-span-2 lg:pt-2">
                 <span className={`inline-block text-xs font-medium ${theme.roseLabel}`}>
-                  {copy.about.eyebrow}
+                  <LangWaveChars text={copy.about.eyebrow} switchKey={langEpoch} />
                 </span>
               </div>
               <div className="lg:col-span-10">
-                <p className="text-xl sm:text-4xl lg:text-[46px] xl:text-[50px] font-normal leading-[1.24] sm:leading-[1.2] tracking-[-0.02em] lg:indent-28 text-pretty">
+                <p
+                  key={langEpoch}
+                  className="text-xl sm:text-4xl lg:text-[46px] xl:text-[50px] font-normal leading-[1.32] sm:leading-[1.26] tracking-[-0.02em] lg:indent-28 text-pretty animate-view-enter"
+                >
                   {copy.about.p1}{' '}
-                  <span className={`font-editorial italic text-[1.12em] ${theme.roseAccent}`}>
+                  <span className={`font-editorial italic text-[1.1em] ${theme.roseAccent}`}>
                     {copy.about.p1Accent}
                   </span>{' '}
                   {copy.about.p2}{' '}
-                  <span className={`font-editorial italic text-[1.12em] ${theme.roseAccent}`}>
+                  <span className={`font-editorial italic text-[1.1em] ${theme.roseAccent}`}>
                     {copy.about.p2Accent}
                   </span>
                 </p>
@@ -481,13 +642,14 @@ export default function Home() {
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-12 items-end">
               <div className="lg:col-span-5 min-w-0">
-                <div className="overflow-hidden rounded-3xl sm:rounded-[2rem] bg-[#EAE3DF] dark:bg-[#22181B] outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                <div className="relative aspect-[4/3] overflow-hidden rounded-3xl sm:rounded-[2rem] bg-[#EAE3DF] dark:bg-[#22181B] outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10">
+                  <Image
                     src="/images/clinic-sanctuary.jpg"
                     alt={copy.about.imgAlt}
-                    loading="lazy"
-                    className="aspect-[4/3] w-full object-cover"
+                    fill
+                    quality={95}
+                    sizes="(max-width: 1024px) 100vw, 42vw"
+                    className="object-cover"
                   />
                 </div>
               </div>
@@ -495,10 +657,12 @@ export default function Home() {
               <div className="lg:col-span-5 lg:col-start-7 space-y-5 min-w-0">
                 <div className={`inline-flex items-center gap-2 text-xs font-medium ${theme.roseLabel}`}>
                   <ShieldCheck className="w-4 h-4 shrink-0" strokeWidth={1.6} />
-                  <span>{copy.about.badge}</span>
+                  <span>
+                    <LangWaveChars text={copy.about.badge} switchKey={langEpoch} />
+                  </span>
                 </div>
                 <p className={`text-sm sm:text-base leading-relaxed text-pretty ${theme.textMuted}`}>
-                  {copy.about.body}
+                  <LangWaveWords text={copy.about.body} switchKey={langEpoch} />
                 </p>
                 <div className={`pt-4 border-t ${theme.hairline} flex flex-wrap items-center gap-5 sm:gap-6 text-xs`}>
                   <Link
@@ -521,16 +685,16 @@ export default function Home() {
         </section>
 
         {/* ================================================================
-            SECTION 3 — SERVICES (#layanan) — 3 SYNCHRONIZED ~0.5s TRANSITIONS
-            1) Dark curtain sweeps UP from bottom to top (translate-y-full -> 0)
-            2) Illustration shrinks & dissolves diagonally to top-left
-            3) Action label (non-split!) + description glide in from (+) direction
+            SECTION 3 — SERVICES (#layanan) — 3 SYNCHRONIZED ~0.8s TRANSITIONS
+            Light mode curtain: Deep Espresso (#221A1B) over Warm Alabaster
+            Dark mode curtain: Mature Dusty Rose (#8B4F4F) over Deep Plum (#1B1417)
+            for unmistakable bottom-to-top contrast in BOTH themes!
         ================================================================ */}
         <section
           id="layanan"
-          className={`scroll-mt-20 w-full py-12 sm:py-24 lg:py-32 ${
+          className={`scroll-mt-20 w-full py-14 sm:py-24 lg:py-32 ${
             darkMode
-              ? 'bg-[linear-gradient(180deg,#120E0F_0%,#1A1517_8%,#1A1517_92%,#120E0F_100%)]'
+              ? 'bg-[linear-gradient(180deg,#120E0F_0%,#191315_8%,#191315_92%,#120E0F_100%)]'
               : 'bg-[linear-gradient(180deg,#FAF7F5_0%,#EFECE9_8%,#EFECE9_92%,#FAF7F5_100%)]'
           }`}
         >
@@ -538,21 +702,21 @@ export default function Home() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
               <div className="lg:col-span-3 lg:pt-2">
                 <span className={`block text-xs font-medium ${theme.roseLabel}`}>
-                  {copy.services.eyebrow}
+                  <LangWaveChars text={copy.services.eyebrow} switchKey={langEpoch} />
                 </span>
               </div>
               <div className="lg:col-span-9 space-y-3 sm:space-y-4">
-                <h2 className="text-3xl sm:text-5xl lg:text-[58px] font-medium leading-[1.06] tracking-[-0.025em] text-balance">
-                  {copy.services.titleLine1}{' '}
+                <h2 className="text-3xl sm:text-5xl lg:text-[56px] font-medium leading-[1.16] tracking-[-0.025em] text-balance">
+                  <LangWaveChars text={copy.services.titleLine1} switchKey={langEpoch} />{' '}
                   <span className="block">
-                    {copy.services.titlePrefix}{' '}
-                    <span className={`font-editorial italic font-normal text-[1.14em] ${theme.roseAccent}`}>
-                      {copy.services.titleAccent}
+                    <LangWaveChars text={copy.services.titlePrefix} switchKey={langEpoch} />{' '}
+                    <span className={`font-editorial italic font-normal text-[1.12em] ${theme.roseAccent}`}>
+                      <LangWaveChars text={copy.services.titleAccent} switchKey={langEpoch} />
                     </span>
                   </span>
                 </h2>
                 <p className={`max-w-xl text-sm leading-relaxed text-pretty ${theme.textMuted}`}>
-                  {copy.services.subtitle}
+                  <LangWaveWords text={copy.services.subtitle} switchKey={langEpoch} />
                 </p>
               </div>
             </div>
@@ -573,16 +737,16 @@ export default function Home() {
                         setActiveServiceNum(isSelected ? null : item.num)
                       }
                     }}
-                    className={`group relative overflow-hidden rounded-3xl min-h-[248px] sm:min-h-[300px] lg:min-h-[318px] p-5 sm:p-7 flex flex-col justify-between cursor-pointer select-none border transition-colors duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${item.gridSlot} ${
+                    className={`group relative overflow-hidden rounded-3xl min-h-[268px] sm:min-h-[308px] lg:min-h-[322px] p-5 sm:p-7 flex flex-col justify-between cursor-pointer select-none border transition-[border-color] duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${item.gridSlot} ${
                       darkMode
-                        ? 'bg-[#20191C] border-[#F6EFEA]/[0.08] text-[#F6EFEA] hover:border-[#E5A6A6]/35'
+                        ? 'bg-[#1B1417] border-[#F6EFEA]/[0.09] text-[#F6EFEA] hover:border-[#E5A6A6]/55'
                         : 'bg-[#FFFDFC] border-[#221A1B]/[0.07] text-[#221A1B] hover:border-[#221A1B] shadow-[0_14px_32px_-24px_rgba(34,26,27,0.16)]'
                     }`}
                   >
-                    {/* Transition (1): Bottom-to-Top Dark Curtain Wipe (~0.5s) */}
+                    {/* Transition (1): GPU Bottom-to-Top Curtain Wipe (~620ms) */}
                     <div
                       aria-hidden="true"
-                      className={`pointer-events-none absolute inset-0 z-0 bg-[#221A1B] dark:bg-[#2B1F23] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                      className={`pointer-events-none absolute inset-0 z-0 bg-[#221A1B] dark:bg-[#8B4F4F] will-change-transform transition-transform duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                         isSelected
                           ? 'translate-y-0'
                           : 'translate-y-full group-hover:translate-y-0 group-focus-within:translate-y-0'
@@ -592,7 +756,7 @@ export default function Home() {
                     {/* Top Row: Transition (2) Diagonal Top-Left Shrink+Fade + Transition (3) Action from (+) */}
                     <div className="relative z-10 flex items-start justify-between gap-3">
                       <div
-                        className={`w-24 h-18 sm:w-32 sm:h-24 rounded-2xl overflow-hidden shrink-0 origin-top-left transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                        className={`w-24 h-18 sm:w-32 sm:h-24 rounded-2xl overflow-hidden shrink-0 origin-top-left will-change-transform transition-[transform,opacity] duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                           isSelected
                             ? 'scale-[0.4] -translate-x-4 -translate-y-4 opacity-0'
                             : 'scale-100 translate-x-0 translate-y-0 opacity-100 group-hover:scale-[0.4] group-hover:-translate-x-4 group-hover:-translate-y-4 group-hover:opacity-0 group-focus-within:scale-[0.4] group-focus-within:-translate-x-4 group-focus-within:-translate-y-4 group-focus-within:opacity-0'
@@ -611,7 +775,7 @@ export default function Home() {
                         <Link
                           href="/patient/login"
                           onClick={(e) => e.stopPropagation()}
-                          className={`inline-flex min-h-8 items-center gap-1 text-xs font-medium whitespace-nowrap text-[#E5A6A6] hover:text-[#F4DADA] transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                          className={`inline-flex min-h-8 items-center gap-1 text-xs font-medium whitespace-nowrap text-[#F0BABA] dark:text-[#FFFDFC] hover:text-[#FAF7F5] will-change-transform transition-[opacity,transform] duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                             isSelected
                               ? 'opacity-100 translate-x-0 pointer-events-auto'
                               : 'opacity-0 translate-x-5 pointer-events-none group-hover:opacity-100 group-hover:translate-x-0 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:translate-x-0 group-focus-within:pointer-events-auto'
@@ -622,10 +786,10 @@ export default function Home() {
                         </Link>
                         <span
                           aria-hidden="true"
-                          className={`font-mono-tech text-xs transition-colors duration-500 ${
+                          className={`font-mono-tech text-xs transition-colors duration-[620ms] ${
                             isSelected
-                              ? 'text-[#E5A6A6]'
-                              : `${theme.textSubtle} group-hover:text-[#E5A6A6]`
+                              ? 'text-[#F0BABA] dark:text-[#FFFDFC]'
+                              : `${theme.textSubtle} group-hover:text-[#F0BABA] dark:group-hover:text-[#FFFDFC]`
                           }`}
                         >
                           ( + )
@@ -633,31 +797,31 @@ export default function Home() {
                       </div>
                     </div>
 
-                    {/* Bottom Content: Title rises smoothly + Description glides in synced (~0.5s) */}
-                    <div className="relative z-10 mt-auto pt-3">
+                    {/* Bottom Content: Pure GPU transform+opacity (zero layout reflow on hover) */}
+                    <div className="relative z-10 mt-auto pt-4">
                       <div
-                        className={`transition-[transform,color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                        className={`will-change-transform transition-[transform,color] duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                           isSelected
-                            ? '-translate-y-2 text-[#FAF7F5]'
-                            : 'translate-y-0 group-hover:-translate-y-2 group-hover:text-[#FAF7F5] group-focus-within:-translate-y-2 group-focus-within:text-[#FAF7F5]'
+                            ? '-translate-y-12 sm:-translate-y-14 text-[#FAF7F5]'
+                            : 'translate-y-0 group-hover:-translate-y-12 sm:group-hover:-translate-y-14 group-hover:text-[#FAF7F5] group-focus-within:-translate-y-12 sm:group-focus-within:-translate-y-14 group-focus-within:text-[#FAF7F5]'
                         }`}
                       >
                         <span
-                          className={`block font-mono-tech text-xs font-medium tabular-nums transition-colors duration-500 ${
+                          className={`block font-mono-tech text-xs font-medium tabular-nums transition-colors duration-[620ms] ${
                             isSelected
-                              ? 'text-[#E5A6A6]'
-                              : `${theme.roseLabel} group-hover:text-[#E5A6A6]`
+                              ? 'text-[#F0BABA] dark:text-[#FDECEB]'
+                              : `${theme.roseLabel} group-hover:text-[#F0BABA] dark:group-hover:text-[#FDECEB]`
                           }`}
                         >
                           {item.num}
                         </span>
-                        <h3 className="mt-1 text-lg sm:text-2xl font-medium leading-snug tracking-tight">
+                        <h3 className="mt-1 text-lg sm:text-2xl font-medium leading-[1.22] tracking-tight">
                           {item.lead}{' '}
                           <span
-                            className={`font-editorial italic font-normal text-[1.14em] transition-colors duration-500 ${
+                            className={`font-editorial italic font-normal text-[1.12em] transition-colors duration-[620ms] ${
                               isSelected
-                                ? 'text-[#F0BABA]'
-                                : `${theme.roseAccent} group-hover:text-[#F0BABA]`
+                                ? 'text-[#F0BABA] dark:text-[#FFFDFC]'
+                                : `${theme.roseAccent} group-hover:text-[#F0BABA] dark:group-hover:text-[#FFFDFC]`
                             }`}
                           >
                             {item.accent}
@@ -665,19 +829,15 @@ export default function Home() {
                         </h3>
                       </div>
 
-                      <div
-                        className={`grid transition-[grid-template-rows,opacity,transform,margin] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                      <p
+                        className={`absolute inset-x-0 bottom-0 text-xs sm:text-sm leading-relaxed text-pretty text-[#EFE4E5] dark:text-[#FDECEB] line-clamp-2 will-change-transform transition-[opacity,transform] duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                           isSelected
-                            ? 'grid-rows-[1fr] opacity-100 translate-y-0 mt-1.5'
-                            : 'grid-rows-[0fr] opacity-0 translate-y-2 mt-0 group-hover:grid-rows-[1fr] group-hover:opacity-100 group-hover:translate-y-0 group-hover:mt-1.5 group-focus-within:grid-rows-[1fr] group-focus-within:opacity-100 group-focus-within:translate-y-0 group-focus-within:mt-1.5'
+                            ? 'opacity-100 translate-y-0'
+                            : 'opacity-0 translate-y-3 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:translate-y-0'
                         }`}
                       >
-                        <div className="overflow-hidden">
-                          <p className="text-xs sm:text-sm leading-relaxed text-pretty text-[#E5D8DA]">
-                            {item.desc}
-                          </p>
-                        </div>
-                      </div>
+                        {item.desc}
+                      </p>
                     </div>
                   </article>
                 )
@@ -688,30 +848,30 @@ export default function Home() {
 
         {/* ================================================================
             SECTION 4 — WHY US (#keunggulan) — RESPONSIVE "BIANG LALA" STACK
-            As next card rises smoothly on scroll, previous card gently sinks &
-            recedes in real time without getting stuck or colliding text.
         ================================================================ */}
         <section
           ref={whySectionRef}
           id="keunggulan"
-          className="scroll-mt-20 w-full py-12 sm:py-24 lg:py-32"
+          className="scroll-mt-20 w-full py-14 sm:py-24 lg:py-32"
         >
           <div className={`${containerClass} space-y-10 sm:space-y-14 lg:space-y-16`}>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
               <div className="lg:col-span-3 lg:pt-2">
                 <span className={`block text-xs font-medium ${theme.roseLabel}`}>
-                  {copy.why.eyebrow}
+                  <LangWaveChars text={copy.why.eyebrow} switchKey={langEpoch} />
                 </span>
               </div>
               <div className="lg:col-span-9 space-y-3 sm:space-y-4">
-                <h2 className="text-3xl sm:text-5xl lg:text-[58px] font-medium leading-[1.06] tracking-[-0.025em] text-balance">
-                  <span className={`font-editorial italic font-normal text-[1.14em] ${theme.roseAccent}`}>
-                    {copy.why.titleAccent}
+                <h2 className="text-3xl sm:text-5xl lg:text-[56px] font-medium leading-[1.18] tracking-[-0.025em] text-balance">
+                  <span className={`font-editorial italic font-normal text-[1.12em] ${theme.roseAccent}`}>
+                    <LangWaveChars text={copy.why.titleAccent} switchKey={langEpoch} />
                   </span>{' '}
-                  <span className="block">{copy.why.titleLine2}</span>
+                  <span className="block">
+                    <LangWaveChars text={copy.why.titleLine2} switchKey={langEpoch} />
+                  </span>
                 </h2>
                 <p className={`max-w-xl text-sm leading-relaxed text-pretty ${theme.textMuted}`}>
-                  {copy.why.subtitle}
+                  <LangWaveWords text={copy.why.subtitle} switchKey={langEpoch} />
                 </p>
               </div>
             </div>
@@ -750,13 +910,13 @@ export default function Home() {
                     <div className="lg:col-span-7 flex flex-col justify-between gap-5 sm:gap-8 min-w-0">
                       <div className="space-y-2.5 sm:space-y-3">
                         <span className={`block text-xs font-medium ${theme.roseLabel}`}>
-                          {copy.why.card1.tag}
+                          <LangWaveChars text={copy.why.card1.tag} switchKey={langEpoch} />
                         </span>
                         <h3 className="text-xl sm:text-3xl lg:text-4xl font-medium tracking-tight">
-                          {copy.why.card1.title}
+                          <LangWaveChars text={copy.why.card1.title} switchKey={langEpoch} />
                         </h3>
                         <p className={`max-w-xl text-sm sm:text-base leading-relaxed text-pretty ${theme.textMuted}`}>
-                          {copy.why.card1.desc}
+                          <LangWaveWords text={copy.why.card1.desc} switchKey={langEpoch} />
                         </p>
                       </div>
                       <span
@@ -768,13 +928,14 @@ export default function Home() {
                     </div>
 
                     <div className="lg:col-span-5 min-w-0">
-                      <div className="overflow-hidden rounded-2xl bg-[#EAE3DF] dark:bg-[#22181B] outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
+                      <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-[#EAE3DF] dark:bg-[#22181B] outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10">
+                        <Image
                           src="/images/clinic-sanctuary.jpg"
                           alt={copy.why.card1.imgAlt}
-                          loading="lazy"
-                          className="aspect-[16/10] w-full object-cover"
+                          fill
+                          quality={95}
+                          sizes="(max-width: 1024px) 100vw, 40vw"
+                          className="object-cover"
                         />
                       </div>
                     </div>
@@ -816,13 +977,15 @@ export default function Home() {
                       <div className="space-y-2.5 sm:space-y-3">
                         <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${theme.roseLabel}`}>
                           <CalendarClock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
-                          <span>{copy.why.card2.tag}</span>
+                          <span>
+                            <LangWaveChars text={copy.why.card2.tag} switchKey={langEpoch} />
+                          </span>
                         </span>
                         <h3 className="text-xl sm:text-3xl lg:text-4xl font-medium tracking-tight">
-                          {copy.why.card2.title}
+                          <LangWaveChars text={copy.why.card2.title} switchKey={langEpoch} />
                         </h3>
                         <p className={`max-w-xl text-sm sm:text-base leading-relaxed text-pretty ${theme.textMuted}`}>
-                          {copy.why.card2.desc}
+                          <LangWaveWords text={copy.why.card2.desc} switchKey={langEpoch} />
                         </p>
                       </div>
                       <span
@@ -843,7 +1006,7 @@ export default function Home() {
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                           <span className={`font-medium ${theme.roseLabel}`}>
-                            {copy.why.card2.tokenLabel}
+                            <LangWaveChars text={copy.why.card2.tokenLabel} switchKey={langEpoch} />
                           </span>
                           <span className={`tabular-nums ${theme.textMuted}`}>
                             {copy.why.card2.servingShort}:{' '}
@@ -911,13 +1074,15 @@ export default function Home() {
                       <div className="space-y-2.5 sm:space-y-3">
                         <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${theme.roseLabel}`}>
                           <FileText className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
-                          <span>{copy.why.card3.tag}</span>
+                          <span>
+                            <LangWaveChars text={copy.why.card3.tag} switchKey={langEpoch} />
+                          </span>
                         </span>
                         <h3 className="text-xl sm:text-3xl lg:text-4xl font-medium tracking-tight">
-                          {copy.why.card3.title}
+                          <LangWaveChars text={copy.why.card3.title} switchKey={langEpoch} />
                         </h3>
                         <p className={`max-w-md text-sm sm:text-base leading-relaxed text-pretty ${theme.textMuted}`}>
-                          {copy.why.card3.desc}
+                          <LangWaveWords text={copy.why.card3.desc} switchKey={langEpoch} />
                         </p>
                       </div>
                       <span
@@ -979,7 +1144,9 @@ export default function Home() {
                               <span className={`font-mono-tech text-xs font-medium tabular-nums ${theme.roseLabel}`}>
                                 {copy.why.card3.toothPrefix} #{activeTooth.code}
                               </span>
-                              <span className="text-sm font-medium">{activeTooth.name}</span>
+                              <span className="text-sm font-medium">
+                                <LangWaveChars text={activeTooth.name} switchKey={langEpoch} />
+                              </span>
                               <span
                                 className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
                                   darkMode
@@ -991,7 +1158,7 @@ export default function Home() {
                               </span>
                             </div>
                             <p className={`text-xs leading-relaxed text-pretty ${theme.textMuted}`}>
-                              {activeTooth.note}
+                              <LangWaveWords text={activeTooth.note} switchKey={langEpoch} />
                             </p>
                           </div>
 
@@ -1021,7 +1188,7 @@ export default function Home() {
         ================================================================ */}
         <section
           id="pengalaman"
-          className={`scroll-mt-20 w-full py-12 sm:py-24 lg:py-28 ${
+          className={`scroll-mt-20 w-full py-14 sm:py-24 lg:py-28 ${
             darkMode
               ? 'bg-[linear-gradient(180deg,#120E0F_0%,#191416_10%,#191416_90%,#120E0F_100%)]'
               : 'bg-[linear-gradient(180deg,#FAF7F5_0%,#EFECE9_10%,#EFECE9_90%,#FAF7F5_100%)]'
@@ -1031,30 +1198,31 @@ export default function Home() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
               <div className="lg:col-span-3 lg:pt-2">
                 <span className={`block text-xs font-medium ${theme.roseLabel}`}>
-                  {copy.experience.eyebrow}
+                  <LangWaveChars text={copy.experience.eyebrow} switchKey={langEpoch} />
                 </span>
               </div>
               <div className="lg:col-span-9 space-y-3">
-                <h2 className="text-3xl sm:text-5xl lg:text-[54px] font-medium leading-[1.06] tracking-[-0.025em] text-balance">
-                  {copy.experience.titleLine1}
+                <h2 className="text-3xl sm:text-5xl lg:text-[54px] font-medium leading-[1.16] tracking-[-0.025em] text-balance">
+                  <LangWaveChars text={copy.experience.titleLine1} switchKey={langEpoch} />
                   <span className={`block font-editorial italic font-normal text-[1.14em] ${theme.roseAccent}`}>
-                    {copy.experience.titleAccent}
+                    <LangWaveChars text={copy.experience.titleAccent} switchKey={langEpoch} />
                   </span>
                 </h2>
                 <p className={`max-w-xl text-sm leading-relaxed text-pretty ${theme.textMuted}`}>
-                  {copy.experience.subtitle}
+                  <LangWaveWords text={copy.experience.subtitle} switchKey={langEpoch} />
                 </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 lg:gap-6">
-              <div className="overflow-hidden rounded-3xl aspect-[16/10] md:aspect-auto md:min-h-[240px] bg-[#EAE3DF] dark:bg-[#22181B] outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+              <div className="relative overflow-hidden rounded-3xl aspect-[16/10] md:aspect-auto md:min-h-[240px] bg-[#EAE3DF] dark:bg-[#22181B] outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10">
+                <Image
                   src="/images/clinic-sanctuary.jpg"
                   alt={copy.experience.clinicImgAlt}
-                  loading="lazy"
-                  className="h-full w-full object-cover"
+                  fill
+                  quality={95}
+                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                  className="object-cover"
                 />
               </div>
 
@@ -1078,12 +1246,14 @@ export default function Home() {
                       ))}
                     </div>
                     <p className={`text-sm sm:text-base leading-relaxed text-pretty ${theme.text}`}>
-                      “{note.quote}”
+                      “<LangWaveWords text={note.quote} switchKey={langEpoch} />”
                     </p>
                   </div>
                   <div className={`pt-3.5 border-t ${theme.hairline}`}>
                     <span className="block text-sm font-medium">{note.name}</span>
-                    <span className={`block text-xs ${theme.textMuted}`}>{note.treatment}</span>
+                    <span className={`block text-xs ${theme.textMuted}`}>
+                      <LangWaveChars text={note.treatment} switchKey={langEpoch} />
+                    </span>
                   </div>
                 </article>
               ))}
@@ -1108,23 +1278,26 @@ export default function Home() {
                       ))}
                     </div>
                     <p className={`text-sm sm:text-base leading-relaxed text-pretty ${theme.text}`}>
-                      “{note.quote}”
+                      “<LangWaveWords text={note.quote} switchKey={langEpoch} />”
                     </p>
                   </div>
                   <div className={`pt-3.5 border-t ${theme.hairline}`}>
                     <span className="block text-sm font-medium">{note.name}</span>
-                    <span className={`block text-xs ${theme.textMuted}`}>{note.treatment}</span>
+                    <span className={`block text-xs ${theme.textMuted}`}>
+                      <LangWaveChars text={note.treatment} switchKey={langEpoch} />
+                    </span>
                   </div>
                 </article>
               ))}
 
-              <div className="overflow-hidden rounded-3xl aspect-[16/10] md:aspect-auto md:min-h-[240px] bg-[#221719] outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+              <div className="relative overflow-hidden rounded-3xl aspect-[16/10] md:aspect-auto md:min-h-[240px] bg-[#221719] outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10">
+                <Image
                   src="/images/closing-smile.jpg"
                   alt={copy.experience.smileImgAlt}
-                  loading="lazy"
-                  className="h-full w-full object-cover object-[70%_25%]"
+                  fill
+                  quality={95}
+                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                  className="object-cover object-[70%_25%]"
                 />
               </div>
             </div>
@@ -1134,21 +1307,21 @@ export default function Home() {
         {/* ================================================================
             SECTION 6 — DOCTOR SPOTLIGHT (#dokter)
         ================================================================ */}
-        <section id="dokter" className="scroll-mt-20 w-full py-12 sm:py-24 lg:py-28">
+        <section id="dokter" className="scroll-mt-20 w-full py-14 sm:py-24 lg:py-28">
           <div className={`${containerClass} space-y-10 sm:space-y-14`}>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8 items-start">
               <div className="lg:col-span-2 lg:pt-2">
                 <span className={`block text-xs font-medium ${theme.roseLabel}`}>
-                  {copy.doctor.eyebrow}
+                  <LangWaveChars text={copy.doctor.eyebrow} switchKey={langEpoch} />
                 </span>
               </div>
               <div className="lg:col-span-10">
                 <p className="text-xl sm:text-4xl lg:text-[44px] font-normal leading-[1.24] sm:leading-[1.22] tracking-[-0.02em] text-pretty">
-                  {copy.doctor.statementLead}{' '}
+                  <LangWaveWords text={copy.doctor.statementLead} switchKey={langEpoch} />{' '}
                   <span className={`font-editorial italic text-[1.12em] ${theme.roseAccent}`}>
-                    {copy.doctor.statementAccent}
+                    <LangWaveWords text={copy.doctor.statementAccent} switchKey={langEpoch} />
                   </span>{' '}
-                  {copy.doctor.statementEnd}
+                  <LangWaveWords text={copy.doctor.statementEnd} switchKey={langEpoch} />
                 </p>
               </div>
             </div>
@@ -1163,13 +1336,13 @@ export default function Home() {
                     Salsabila
                   </h3>
                   <p className={`mt-1 text-xs sm:text-sm ${theme.textMuted}`}>
-                    {copy.doctor.role}
+                    <LangWaveChars text={copy.doctor.role} switchKey={langEpoch} />
                   </p>
                 </div>
 
                 <div className="space-y-2">
                   <span className={`block text-xs ${theme.textSubtle}`}>
-                    {copy.doctor.specLabel}
+                    <LangWaveChars text={copy.doctor.specLabel} switchKey={langEpoch} />
                   </span>
                   <div className="flex flex-wrap gap-2 text-xs">
                     {copy.doctor.specs.map((spec) => (
@@ -1177,7 +1350,7 @@ export default function Home() {
                         key={spec}
                         className={`rounded-full px-3 py-1 border ${theme.hairline} ${theme.textMuted}`}
                       >
-                        {spec}
+                        <LangWaveChars text={spec} switchKey={langEpoch} />
                       </span>
                     ))}
                   </div>
@@ -1185,13 +1358,14 @@ export default function Home() {
               </div>
 
               <div className="lg:col-span-4 min-w-0">
-                <div className="overflow-hidden rounded-3xl sm:rounded-[2rem] bg-[#EAE3DF] dark:bg-[#22181B] outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10 max-w-sm lg:max-w-none mx-auto">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                <div className="relative aspect-square overflow-hidden rounded-3xl sm:rounded-[2rem] bg-[#EAE3DF] dark:bg-[#22181B] outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10 max-w-sm lg:max-w-none mx-auto">
+                  <Image
                     src="/images/doctor-salsabila.jpg"
                     alt={copy.doctor.imgAlt}
-                    loading="lazy"
-                    className="aspect-square w-full object-cover object-top"
+                    fill
+                    quality={95}
+                    sizes="(max-width: 1024px) 90vw, 34vw"
+                    className="object-cover object-top"
                   />
                 </div>
               </div>
@@ -1199,13 +1373,15 @@ export default function Home() {
               <div className="lg:col-span-4 flex flex-col justify-between gap-6 min-w-0">
                 <div className="space-y-4 sm:space-y-5">
                   <p className={`text-sm sm:text-base leading-relaxed text-pretty ${theme.textMuted}`}>
-                    {copy.doctor.bio}
+                    <LangWaveWords text={copy.doctor.bio} switchKey={langEpoch} />
                   </p>
                   <div className="space-y-2 text-xs sm:text-sm">
                     {copy.doctor.standards.map((std) => (
                       <div key={std} className={`flex items-center gap-2 ${theme.textMuted}`}>
                         <CheckCircle2 className={`w-4 h-4 shrink-0 ${theme.roseAccent}`} strokeWidth={1.6} />
-                        <span>{std}</span>
+                        <span>
+                          <LangWaveWords text={std} switchKey={langEpoch} />
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -1237,22 +1413,22 @@ export default function Home() {
         ================================================================ */}
         <section
           id="pertanyaan-umum"
-          className={`scroll-mt-20 w-full border-t ${theme.hairline} py-12 sm:py-24`}
+          className={`scroll-mt-20 w-full border-t ${theme.hairline} py-14 sm:py-24`}
         >
           <div className={containerClass}>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-start">
               <div className="lg:col-span-4 lg:sticky lg:top-24 space-y-3 sm:space-y-4">
                 <span className={`block text-xs font-medium ${theme.roseLabel}`}>
-                  {copy.faq.eyebrow}
+                  <LangWaveChars text={copy.faq.eyebrow} switchKey={langEpoch} />
                 </span>
-                <h2 className="text-2xl sm:text-4xl lg:text-[42px] font-medium leading-[1.1] tracking-[-0.02em] text-balance">
-                  {copy.faq.titleLead}{' '}
+                <h2 className="text-2xl sm:text-4xl lg:text-[42px] font-medium leading-[1.18] tracking-[-0.02em] text-balance">
+                  <LangWaveChars text={copy.faq.titleLead} switchKey={langEpoch} />{' '}
                   <span className={`font-editorial italic font-normal text-[1.12em] ${theme.roseAccent}`}>
-                    {copy.faq.titleAccent}
+                    <LangWaveChars text={copy.faq.titleAccent} switchKey={langEpoch} />
                   </span>
                 </h2>
                 <p className={`text-xs sm:text-sm leading-relaxed text-pretty ${theme.textMuted}`}>
-                  {copy.faq.subtitle}
+                  <LangWaveWords text={copy.faq.subtitle} switchKey={langEpoch} />
                 </p>
               </div>
 
@@ -1276,7 +1452,7 @@ export default function Home() {
                             ({item.num})
                           </span>
                           <span className="text-sm sm:text-base md:text-lg font-medium leading-snug group-hover:text-[#8B4F4F] dark:group-hover:text-[#E5A6A6] transition-colors duration-200">
-                            {item.question}
+                            <LangWaveWords text={item.question} switchKey={langEpoch} />
                           </span>
                         </div>
                         <span
@@ -1297,7 +1473,7 @@ export default function Home() {
                       </button>
 
                       <SmoothFaqBody isOpen={isOpen} textClass={theme.textMuted}>
-                        {item.answer}
+                        <LangWaveWords text={item.answer} switchKey={langEpoch} />
                       </SmoothFaqBody>
                     </div>
                   )
@@ -1308,57 +1484,71 @@ export default function Home() {
         </section>
 
         {/* ================================================================
-            SECTION 8 — CLOSING BANNER & COMPACT EDITORIAL FOOTER
+            SECTION 8 — FULL-BLEED CLOSING BANNER + CLEAN TYPOGRAPHIC ACTIONS
         ================================================================ */}
-        <section className="relative w-full min-h-[360px] sm:min-h-[480px] bg-[#221719] text-[#FAF7F5] flex items-center overflow-hidden">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+        <section className="relative w-full min-h-[82svh] sm:min-h-[90svh] bg-[#221719] text-[#FAF7F5] flex items-center overflow-hidden">
+          <Image
             src="/images/closing-smile.jpg"
             alt={copy.closing.imgAlt}
-            loading="lazy"
-            className="absolute inset-0 h-full w-full object-cover object-[72%_25%] sm:object-center"
+            fill
+            quality={95}
+            sizes="100vw"
+            className="object-cover object-[72%_25%] sm:object-center"
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-[#1A1113]/92 via-[#1A1113]/68 to-[#1A1113]/20 sm:via-[#1A1113]/56 sm:to-transparent"
+            className="absolute inset-0 bg-gradient-to-r from-[#1A1113]/90 via-[#1A1113]/62 to-[#1A1113]/15 sm:via-[#1A1113]/48 sm:to-transparent"
           />
 
-          <div className={`relative z-10 w-full ${containerClass} py-12 sm:py-22`}>
-            <div className="max-w-2xl space-y-5 sm:space-y-6">
-              <span className="block text-xs font-medium text-[#E5A6A6]">
+          <div className={`relative z-10 w-full ${containerClass} py-16 sm:py-24`}>
+            <div className="max-w-2xl space-y-6 sm:space-y-8">
+              <span className="block text-xs font-medium text-[#F0BABA]">
                 Salsabila Dental Clinic
               </span>
-              <h2 className="text-3xl sm:text-5xl lg:text-[66px] font-medium leading-[1.04] tracking-[-0.028em] text-balance text-[#FAF7F5]">
-                {copy.closing.titleLine1}
+              <h2 className="text-4xl sm:text-6xl lg:text-[74px] font-medium leading-[1.1] tracking-[-0.03em] text-balance text-[#FAF7F5]">
+                <LangWaveChars text={copy.closing.titleLine1} switchKey={langEpoch} />
                 <span className="block font-editorial italic font-normal text-[#F0BABA] text-[1.12em]">
-                  {copy.closing.titleAccent}
+                  <LangWaveChars text={copy.closing.titleAccent} switchKey={langEpoch} />
                 </span>
               </h2>
-              <div className="sm:pl-14 lg:pl-20 max-w-xl space-y-4 sm:space-y-5">
-                <p className="text-sm sm:text-base leading-relaxed text-pretty text-[#E8DCDD]">
-                  {copy.closing.subtitle}
+              <div className="sm:pl-14 lg:pl-24 max-w-xl space-y-6">
+                <p className="text-sm sm:text-base lg:text-lg leading-relaxed text-pretty text-[#E8DCDD]">
+                  <LangWaveWords text={copy.closing.subtitle} switchKey={langEpoch} />
                 </p>
 
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3.5">
+                {/* Clean Typographic Bracket Actions */}
+                <div className="flex flex-wrap items-center gap-x-7 gap-y-3 pt-1">
                   <button
                     type="button"
                     onClick={() => router.push('/patient/login')}
-                    className="group inline-flex min-h-12 w-full sm:w-auto items-center justify-between sm:justify-center gap-3 pl-5 sm:pl-6 pr-2.5 py-2 rounded-full bg-[#E5A6A6] hover:bg-[#ECB8B8] text-[#140D0E] text-sm font-medium transition-[background-color,transform] duration-200 active:scale-[0.97] motion-reduce:active:scale-100 cursor-pointer"
+                    className="group inline-flex min-h-11 items-center gap-2 py-1 text-sm sm:text-base font-medium text-[#F0BABA] hover:text-[#FAF7F5] transition-colors duration-200 cursor-pointer"
                   >
-                    <WaveText text={copy.closing.primaryCta} switchKey={langEpoch} />
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#140D0E]/12 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none"
-                    >
-                      <ArrowUpRight className="w-4 h-4" strokeWidth={1.75} />
+                    <span aria-hidden="true" className="font-mono-tech text-xs opacity-70">
+                      (
+                    </span>
+                    <span className="landing-link-underline inline-flex items-center gap-1.5">
+                      <WaveText text={copy.closing.primaryCta} switchKey={langEpoch} />
+                      <ArrowUpRight className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none" />
+                    </span>
+                    <span aria-hidden="true" className="font-mono-tech text-xs opacity-70">
+                      )
                     </span>
                   </button>
 
                   <Link
                     href="/pasien"
-                    className="group inline-flex min-h-12 w-full sm:w-auto items-center justify-center gap-2 px-5 sm:px-6 py-3 rounded-full border border-[#FAF7F5]/30 bg-[#1A1113]/45 hover:bg-[#1A1113]/70 text-[#FAF7F5] text-sm font-medium transition-[background-color,border-color,transform] duration-200 active:scale-[0.97] motion-reduce:active:scale-100"
+                    className="group inline-flex min-h-11 items-center gap-2 py-1 text-sm sm:text-base font-medium text-[#FAF7F5]/90 hover:text-[#F0BABA] transition-colors duration-200"
                   >
-                    <WaveText text={copy.closing.secondaryCta} switchKey={langEpoch} />
+                    <span aria-hidden="true" className="font-mono-tech text-xs opacity-60">
+                      (
+                    </span>
+                    <span className="landing-link-underline inline-flex items-center gap-1.5">
+                      <WaveText text={copy.closing.secondaryCta} switchKey={langEpoch} />
+                      <ArrowRight className="w-4 h-4 shrink-0 text-[#F0BABA] transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                    </span>
+                    <span aria-hidden="true" className="font-mono-tech text-xs opacity-60">
+                      )
+                    </span>
                   </Link>
                 </div>
               </div>
@@ -1377,13 +1567,13 @@ export default function Home() {
               <div className="col-span-2 md:col-span-6 space-y-2.5">
                 <SanctuaryBrand href="/" />
                 <p className={`max-w-md text-xs sm:text-sm leading-relaxed text-pretty ${theme.textMuted}`}>
-                  {copy.footer.tagline}
+                  <LangWaveWords text={copy.footer.tagline} switchKey={langEpoch} />
                 </p>
               </div>
 
               <div className="col-span-1 md:col-span-3 space-y-2 text-xs">
                 <span className={`block font-medium ${theme.textSubtle}`}>
-                  {copy.footer.navTitle}
+                  <LangWaveChars text={copy.footer.navTitle} switchKey={langEpoch} />
                 </span>
                 <div className="flex flex-col gap-1">
                   {copy.footer.navLinks.map((item) => (
@@ -1400,7 +1590,7 @@ export default function Home() {
 
               <div className="col-span-1 md:col-span-3 space-y-2 text-xs">
                 <span className={`block font-medium ${theme.textSubtle}`}>
-                  {copy.footer.accessTitle}
+                  <LangWaveChars text={copy.footer.accessTitle} switchKey={langEpoch} />
                 </span>
                 <div className="flex flex-col gap-1">
                   <Link
@@ -1429,7 +1619,9 @@ export default function Home() {
               className={`pt-5 border-t ${theme.hairline} flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs ${theme.textSubtle}`}
             >
               <span>© 2026 Salsabila Dental Clinic</span>
-              <span>{copy.footer.copyrightRight}</span>
+              <span>
+                <LangWaveChars text={copy.footer.copyrightRight} switchKey={langEpoch} />
+              </span>
             </div>
           </div>
         </footer>
