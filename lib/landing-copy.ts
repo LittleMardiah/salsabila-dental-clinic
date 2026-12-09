@@ -55,7 +55,8 @@ export const LANDING_COPY = {
       closed: 'Klinik Sedang Tutup',
       line1: 'Senyum Sehat,',
       line2: 'Komitmen Kami',
-      accentLine: 'untuk Kenyamanan Anda',
+      accentLine1: 'untuk',
+      accentLine2: 'Kenyamanan Anda',
       subtitle:
         'Perawatan gigi profesional bersama drg. Salsabila yang mengutamakan ketenangan dan presisi, lengkap dengan pantauan antrean langsung serta rekam medis 32 gigi.',
       primaryCta: 'Pantau Antrean Anda',
@@ -336,7 +337,8 @@ export const LANDING_COPY = {
       closed: 'Clinic Currently Closed',
       line1: 'Your Smile,',
       line2: 'Our Commitment',
-      accentLine: 'to Calm Precision',
+      accentLine1: 'to Calm',
+      accentLine2: 'Precision',
       subtitle:
         'Professional dental care with drg. Salsabila built around comfort and precision—paired with live queue tracking and your 32-tooth digital health record.',
       primaryCta: 'Track Your Queue',

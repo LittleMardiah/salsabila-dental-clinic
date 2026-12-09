@@ -394,6 +394,170 @@ html.dark .pp-accent-btn:hover:not(:disabled) {
     animation: landingWordRise 0.44s cubic-bezier(0.22, 1, 0.36, 1) backwards;
     animation-delay: calc(var(--word-i, 0) * 16ms);
   }
+
+  /* Per-Refresh Welcome Sequence: Per-Letter Navbar + Reading-Zone 0.95s Text + 1.0s Photo Zoom */
+  .welcome-nav-char {
+    display: inline-block;
+    animation: welcomeNavCharIn 0.48s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(var(--nav-i, 0) * 16ms);
+  }
+  .welcome-nav-item {
+    animation: welcomeNavIn 0.48s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: var(--w-delay, 0ms);
+  }
+
+  [data-reveal-state='pending'][data-reveal='rise'],
+  [data-reveal-state='pending'][data-reveal='hero-rise'] {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  [data-reveal-state='enter'][data-reveal='rise'],
+  [data-reveal-state='enter'][data-reveal='hero-rise'] {
+    animation: welcomeRiseUp 0.95s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: var(--w-delay, 0ms);
+  }
+
+  .welcome-line-mask {
+    display: block;
+    overflow: hidden;
+    padding-block: 0.14em;
+    margin-block: -0.14em;
+  }
+  [data-reveal-state='pending'][data-reveal='line'],
+  [data-reveal-state='pending'][data-reveal='hero-line'] {
+    opacity: 0;
+    transform: translateY(108%);
+  }
+  [data-reveal-state='enter'][data-reveal='line'],
+  [data-reveal-state='enter'][data-reveal='hero-line'] {
+    display: block;
+    animation: welcomeLineUp 0.95s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: var(--w-delay, 0ms);
+  }
+
+  /* Zero-flash photos: ALWAYS opacity: 1 across pending/enter/settled (1.4s motion) */
+  [data-reveal='hero-photo'],
+  [data-reveal='photo-zoom'] {
+    opacity: 1;
+    transform-origin: center center;
+  }
+  [data-reveal-state='pending'][data-reveal='hero-photo'],
+  [data-reveal-state='pending'][data-reveal='photo-zoom'] {
+    transform: scale(1.28);
+  }
+  [data-reveal-state='enter'][data-reveal='hero-photo'],
+  [data-reveal-state='enter'][data-reveal='photo-zoom'] {
+    animation: welcomeZoomOut 1.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: var(--w-delay, 0ms);
+  }
+
+  [data-reveal='photo-bl'] {
+    opacity: 1;
+    transform-origin: bottom left;
+  }
+  [data-reveal='photo-br'] {
+    opacity: 1;
+    transform-origin: bottom right;
+  }
+  [data-reveal-state='pending'][data-reveal='photo-bl'],
+  [data-reveal-state='pending'][data-reveal='photo-br'] {
+    transform: scale(0.84);
+  }
+  [data-reveal-state='enter'][data-reveal='photo-bl'],
+  [data-reveal-state='enter'][data-reveal='photo-br'] {
+    animation: welcomeExpandDiag 1.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: var(--w-delay, 0ms);
+  }
+
+  /* 2-Stage Service Card Choreography:
+     Stage 1 (0ms delay, 600ms): Curtain + illustration diagonal fade + title & description
+     Stage 2 (starts right at 600ms, 1150ms steady curve): Left-to-right "worm" clip-path reveal
+     to the right of ( + ); fast 280ms reset on leave */
+  .svc-stage1 {
+    transition-duration: 600ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transition-delay: 0ms;
+  }
+  .svc-worm {
+    clip-path: inset(0 100% 0 0);
+    transform: translateX(-12px);
+    transition-property: clip-path, transform;
+    transition-duration: 280ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transition-delay: 0ms;
+    will-change: clip-path, transform;
+  }
+  .svc-card[data-active='true'] .svc-worm,
+  .svc-card:hover .svc-worm,
+  .svc-card:focus-within .svc-worm {
+    clip-path: inset(0 0% 0 0);
+    transform: translateX(0);
+    transition-duration: 1150ms;
+    transition-timing-function: cubic-bezier(0.22, 0.08, 0.35, 1);
+    transition-delay: 600ms;
+  }
+}
+
+@keyframes welcomeNavCharIn {
+  from {
+    opacity: 0;
+    transform: translateY(85%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes welcomeNavIn {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes welcomeRiseUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes welcomeLineUp {
+  from {
+    opacity: 0;
+    transform: translateY(108%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes welcomeZoomOut {
+  from {
+    transform: scale(1.28);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes welcomeExpandDiag {
+  from {
+    transform: scale(0.84);
+  }
+  to {
+    transform: scale(1);
+  }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .group:hover .landing-wave-top,
@@ -418,15 +582,22 @@ html.dark .pp-accent-btn:hover:not(:disabled) {
   .animate-ping,
   .landing-wave-switching .landing-wave-top,
   .landing-lang-char,
-  .landing-lang-word {
+  .landing-lang-word,
+  .welcome-nav-char,
+  .welcome-nav-item,
+  [data-reveal] {
     animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
   .patient-portal,
   .pp-input,
   .pp-accent-btn,
   .landing-link-underline::after,
   .landing-wave-top,
-  .landing-wave-bottom {
+  .landing-wave-bottom,
+  .svc-stage1,
+  .svc-worm {
     transition-duration: 0.01ms !important;
     transition-delay: 0ms !important;
   }

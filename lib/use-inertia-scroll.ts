@@ -27,7 +27,7 @@ export function useInertiaScroll(headerOffset = 84) {
     let targetY = window.scrollY
     let rafId = 0
     let lastTime = 0
-    const baseEase = 0.165
+    const baseEase = 0.23
 
     // Dedicated smooth anchor glide state
     let glideActive = false
