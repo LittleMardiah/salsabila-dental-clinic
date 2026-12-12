@@ -73,3 +73,6 @@ public/temp-backups/
 rclone.conf
 
 .vercel
+
+.vercel
+.env*
