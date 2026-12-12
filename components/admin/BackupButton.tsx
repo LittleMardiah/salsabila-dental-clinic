@@ -10,7 +10,7 @@ export function BackupButton() {
   const handleBackup = async () => {
     setLoading(true);
     try {
-      // Ambil token dari environment variable (bisa disimpan di .env.local)
+      // Ambil token dari environment variable (bisa disimpan di .env local)
       const backupToken = process.env.NEXT_PUBLIC_BACKUP_TOKEN || '';
 
       const res = await fetch('/api/backup/trigger', {
