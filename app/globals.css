@@ -317,6 +317,13 @@ html.dark .pp-accent-btn:hover:not(:disabled) {
 .landing-hero-header-top .landing-theme-slot button svg {
   color: #F0BABA;
 }
+/* Uniform 40px pill height on mobile landing header so controls never crowd or misalign */
+@media (max-width: 639px) {
+  .landing-theme-slot button {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}
 
 .landing-wave {
   display: inline-flex;
@@ -470,11 +477,11 @@ html.dark .pp-accent-btn:hover:not(:disabled) {
   }
 
   /* 2-Stage Service Card Choreography:
-     Stage 1 (0ms delay, 600ms): Curtain + illustration diagonal fade + title & description
+     Stage 1 (0ms delay, 1200ms): Curtain + illustration diagonal fade + title & description
      Stage 2 (starts right at 600ms, 1150ms steady curve): Left-to-right "worm" clip-path reveal
      to the right of ( + ); fast 280ms reset on leave */
   .svc-stage1 {
-    transition-duration: 600ms;
+    transition-duration: 1200ms;
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
     transition-delay: 0ms;
   }

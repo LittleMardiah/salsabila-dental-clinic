@@ -102,7 +102,7 @@ function LandingHeaderBrand({ atTop }: { atTop: boolean }) {
     >
       <span
         aria-hidden="true"
-        className="font-editorial italic text-xl sm:text-2xl lg:text-[28px] font-medium tracking-[-0.015em] whitespace-nowrap inline-flex items-baseline"
+        className="font-editorial italic text-[19px] sm:text-2xl lg:text-[28px] font-medium tracking-[-0.015em] whitespace-nowrap inline-flex items-baseline"
       >
         {firstWord.map((ch, idx) => (
           <span key={`b1-${idx}`} className="inline-block overflow-hidden py-[0.08em] -my-[0.08em]">
@@ -400,7 +400,7 @@ export default function Home() {
           FIXED EDITORIAL HEADER — Per-Letter Left-to-Right Welcome Sequence
       ================================================================ */}
       <header
-        className={`fixed top-0 inset-x-0 z-40 w-full transition-[background-color,border-color,backdrop-filter] duration-300 ${
+        className={`fixed top-0 inset-x-0 z-40 w-full pt-[env(safe-area-inset-top,0px)] transition-[background-color,border-color,backdrop-filter] duration-300 ${
           atTop
             ? 'landing-hero-header-top bg-transparent border-b border-transparent'
             : darkMode
@@ -408,7 +408,7 @@ export default function Home() {
               : 'bg-[#FAF7F5]/90 backdrop-blur-md border-b border-[#221A1B]/[0.07]'
         }`}
       >
-        <div className={`${containerClass} py-3 sm:py-4 flex items-center justify-between gap-2 sm:gap-4 min-w-0`}>
+        <div className={`${containerClass} py-2.5 sm:py-4 flex items-center justify-between gap-2 sm:gap-4 min-w-0`}>
           <div className="min-w-0 shrink">
             <LandingHeaderBrand atTop={atTop} />
           </div>
@@ -432,7 +432,7 @@ export default function Home() {
             ))}
           </nav>
 
-          <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center justify-end gap-1.5 min-[390px]:gap-2 sm:gap-2.5 shrink-0">
             {/* Compact ID / EN Switcher */}
             <div
               role="group"
@@ -483,7 +483,8 @@ export default function Home() {
 
             <Link
               href="/pasien"
-              className={`group inline-flex min-h-10 items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-full border text-xs font-medium transition-[border-color,background-color,color,transform] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] motion-reduce:active:scale-100 cursor-pointer shrink-0 whitespace-nowrap ${
+              aria-label={copy.header.patientPortal}
+              className={`group inline-flex min-h-10 min-w-10 min-[400px]:min-w-0 items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-full border text-xs font-medium transition-[border-color,background-color,color,transform] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] motion-reduce:active:scale-100 cursor-pointer shrink-0 whitespace-nowrap ${
                 atTop
                   ? 'bg-[#140D0E]/35 border-[#FAF7F5]/25 text-[#FAF7F5] hover:border-[#F0BABA]'
                   : `${theme.pillSurface} hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6]`
@@ -500,7 +501,7 @@ export default function Home() {
                   navOffset={portalOffset}
                 />
               </span>
-              <span className="sm:hidden">
+              <span className="hidden min-[400px]:inline sm:hidden">
                 <WaveText text={copy.header.patientShort} navOffset={portalOffset} />
               </span>
             </Link>
@@ -869,7 +870,7 @@ export default function Home() {
                         setActiveServiceNum(isSelected ? null : item.num)
                       }
                     }}
-                    className={`svc-card group relative overflow-hidden rounded-3xl min-h-[272px] sm:min-h-[312px] lg:min-h-[328px] p-5 sm:p-7 flex flex-col justify-between cursor-pointer select-none border transition-[border-color] duration-[600ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${item.gridSlot} ${
+                    className={`svc-card group relative overflow-hidden rounded-3xl min-h-[272px] sm:min-h-[312px] lg:min-h-[328px] p-5 sm:p-7 flex flex-col justify-between cursor-pointer select-none border transition-[border-color] duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${item.gridSlot} ${
                       darkMode
                         ? 'bg-[#1B1417] border-[#F6EFEA]/[0.09] text-[#F6EFEA] hover:border-[#E5A6A6]/55'
                         : 'bg-[#FFFDFC] border-[#221A1B]/[0.07] text-[#221A1B] hover:border-[#221A1B] shadow-[0_14px_32px_-24px_rgba(34,26,27,0.16)]'
@@ -1777,7 +1778,7 @@ export default function Home() {
 
         {/* COMPACT AIRY FOOTER — Comfortable in Light & Dark Mode */}
         <footer
-          className={`mt-auto w-full border-t ${theme.hairline} ${
+          className={`mt-auto w-full border-t pb-[env(safe-area-inset-bottom,0px)] ${theme.hairline} ${
             darkMode ? 'bg-[#120E0F]' : 'bg-[#FAF7F5]'
           }`}
         >
