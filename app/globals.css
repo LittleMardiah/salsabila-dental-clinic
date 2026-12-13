@@ -503,6 +503,37 @@ html.dark .pp-accent-btn:hover:not(:disabled) {
     transition-timing-function: cubic-bezier(0.22, 0.08, 0.35, 1);
     transition-delay: 600ms;
   }
+
+  /* Scoped Editorial Queue Entry & Live Queue Board Transitions */
+  .queue-enter {
+    animation: queueSectionEnter 0.82s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: var(--q-delay, 0ms);
+  }
+  .queue-number-shift {
+    animation: queueNumberShift 0.48s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+}
+
+@keyframes queueSectionEnter {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes queueNumberShift {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes welcomeNavCharIn {
@@ -592,7 +623,9 @@ html.dark .pp-accent-btn:hover:not(:disabled) {
   .landing-lang-word,
   .welcome-nav-char,
   .welcome-nav-item,
-  [data-reveal] {
+  [data-reveal],
+  .queue-enter,
+  .queue-number-shift {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
