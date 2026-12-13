@@ -33,8 +33,8 @@ export default function FollowUpCard({ control, patientName, noRm, compact = fal
 
   if (!control) {
     return (
-      <div className="pp-card space-y-3.5 rounded-[26px] p-5">
-        <p className="text-xs leading-relaxed text-pretty text-[var(--pp-secondary)]">
+      <div className="pp-card space-y-4 rounded-[28px] p-5 sm:p-6">
+        <p className="text-xs sm:text-sm leading-relaxed text-pretty text-[var(--pp-secondary)]">
           Belum ada jadwal kontrol berikutnya yang ditetapkan oleh klinik untuk Anda.
         </p>
         <a
@@ -43,7 +43,7 @@ export default function FollowUpCard({ control, patientName, noRm, compact = fal
           )}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--pp-accent-soft)] px-4 py-2.5 text-xs font-semibold text-[var(--pp-accent)] transition-[opacity,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 hover:opacity-90"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--pp-accent-soft)] px-4 py-2.5 text-xs font-semibold text-[var(--pp-accent)] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] motion-reduce:active:scale-100 hover:opacity-90"
         >
           <MessageCircle className="h-4 w-4" />
           Konfirmasi / Ubah via WA
@@ -56,11 +56,11 @@ export default function FollowUpCard({ control, patientName, noRm, compact = fal
   const timeLabel = control.preferredTime || 'Jam dikonfirmasi oleh klinik'
 
   return (
-    <div className="pp-card space-y-3.5 rounded-[26px] p-5">
+    <div className="pp-card space-y-4 rounded-[28px] p-5 sm:p-6">
       <div className="space-y-1">
         <p
           className={`font-editorial font-semibold leading-snug tabular-nums text-[var(--pp-text)] ${
-            compact ? 'text-xl' : 'text-2xl'
+            compact ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-[26px]'
           }`}
         >
           {dateLabel}
@@ -71,7 +71,7 @@ export default function FollowUpCard({ control, patientName, noRm, compact = fal
         </p>
       </div>
 
-      <p className="text-xs leading-relaxed text-pretty text-[var(--pp-secondary)]">
+      <p className="text-xs sm:text-sm leading-relaxed text-pretty text-[var(--pp-secondary)]">
         {control.procedure ||
           control.note ||
           'Jadwal kontrol ditetapkan oleh dokter penanggung jawab Anda.'}
@@ -85,7 +85,7 @@ export default function FollowUpCard({ control, patientName, noRm, compact = fal
         )}`}
         target="_blank"
         rel="noopener noreferrer"
-        className="pp-accent-btn inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold"
+        className="pp-accent-btn inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-xs font-semibold"
       >
         <MessageCircle className="h-4 w-4" />
         Konfirmasi / Ubah via WA

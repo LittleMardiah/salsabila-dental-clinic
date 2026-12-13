@@ -8,7 +8,6 @@ import PhotoLightbox, { type LightboxPhoto } from '@/components/admin/PhotoLight
 import { useDarkMode } from '@/components/ui/sanctuary'
 import FollowUpCard from '@/components/patient/FollowUpCard'
 import ToothChart from '@/components/patient/ToothChart'
-import { usePatientPortal } from '@/components/patient/PatientPortalProvider'
 import { formatDateID } from '@/lib/ui-theme'
 import type { PortalEmrResponse, PortalVisit } from '@/types/patient-portal'
 
@@ -56,8 +55,9 @@ export default function PasienRekamMedisPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[var(--pp-accent)]" />
+      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 px-4 text-center">
+        <Loader2 className="h-5 w-5 animate-spin text-[var(--pp-accent)]" />
+        <p className="text-xs text-[var(--pp-muted)]">Memuat arsip rekam medis Anda...</p>
       </div>
     )
   }
@@ -85,8 +85,8 @@ export default function PasienRekamMedisPage() {
 
   if (visits.length === 0) {
     return (
-      <div className="px-6 py-10 md:px-0 md:py-16">
-        <div className="pp-reveal flex flex-col items-center justify-center space-y-5 text-center">
+      <div className="px-4 sm:px-6 py-12 md:px-0 md:py-16">
+        <div className="flex flex-col items-center justify-center space-y-5 text-center">
           <div className="pp-card flex h-16 w-16 items-center justify-center rounded-full text-[var(--pp-accent)]">
             <FileText className="h-6 w-6" />
           </div>
@@ -94,17 +94,17 @@ export default function PasienRekamMedisPage() {
             <p className="text-xs font-medium text-[var(--pp-accent)]">
               Arsip Rekam Medis
             </p>
-            <h1 className="font-editorial text-2xl font-semibold text-balance text-[var(--pp-text)]">
+            <h1 className="font-editorial text-2xl sm:text-3xl font-semibold text-balance text-[var(--pp-text)]">
               Belum Ada Riwayat Berobat
             </h1>
-            <p className="text-xs leading-relaxed text-pretty text-[var(--pp-secondary)]">
+            <p className="text-xs sm:text-sm leading-relaxed text-pretty text-[var(--pp-secondary)]">
               Peta kondisi gigi, diagnosa, dan dokumentasi foto akan terisi otomatis setelah kunjungan
               pertama Anda di klinik. Data ini dicatat langsung oleh dokter.
             </p>
           </div>
           <Link
             href="/pasien/jadwal"
-            className="pp-accent-btn rounded-xl px-5 py-3 text-xs font-semibold"
+            className="pp-accent-btn inline-flex min-h-11 items-center rounded-full px-6 py-3 text-xs font-semibold"
           >
             Lihat Jadwal &amp; Antrean
           </Link>
@@ -115,13 +115,13 @@ export default function PasienRekamMedisPage() {
   }
 
   return (
-    <div className="pp-reveal space-y-6 px-6 py-5 md:px-0 md:py-8 lg:space-y-8">
+    <div className="space-y-6 px-4 sm:px-6 py-5 md:px-0 md:py-8 lg:space-y-8">
       <div className="space-y-1">
         <p className="text-xs font-medium text-[var(--pp-accent)]">
           Arsip Klinis Pasien
         </p>
-        <h1 className="font-editorial text-[30px] font-semibold leading-none tracking-tight text-[var(--pp-text)] md:text-[40px]">
-          Rekam Medis
+        <h1 className="font-editorial text-[32px] font-semibold leading-tight tracking-tight text-[var(--pp-text)] md:text-[42px]">
+          Rekam <span className="font-normal italic text-[var(--pp-accent)]">Medis</span>
         </h1>
         <p className="text-xs leading-relaxed tabular-nums text-[var(--pp-muted)]">
           Catatan resmi klinik · {visits.length} kunjungan tercatat
@@ -147,7 +147,7 @@ export default function PasienRekamMedisPage() {
 
         <div className="space-y-3">
           {visits.map((visit) => (
-            <article key={visit.id} className="pp-card space-y-3 rounded-[24px] p-4">
+            <article key={visit.id} className="pp-card space-y-3.5 rounded-[26px] p-5">
               <div>
                 <span className="font-mono-tech text-xs tabular-nums text-[var(--pp-accent)]">
                   {formatDateID(visit.queueDate || visit.createdAt)}

@@ -248,7 +248,7 @@ html.dark .pp-accent-btn:hover:not(:disabled) {
 }
 
 .pp-nav-safe {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.3rem);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.45rem);
 }
 
 .pp-sheet-safe {
@@ -256,11 +256,27 @@ html.dark .pp-accent-btn:hover:not(:disabled) {
 }
 
 @keyframes ppReveal {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .pp-reveal {
-  animation: ppReveal 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: ppReveal 0.68s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes ppTabEnter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.pp-tab-enter {
+  animation: ppTabEnter 0.52s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes ppSheetEnter {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.pp-sheet-enter {
+  animation: ppSheetEnter 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes ppSplashBar {
@@ -615,6 +631,8 @@ html.dark .pp-accent-btn:hover:not(:disabled) {
 @media (prefers-reduced-motion: reduce) {
   .animate-view-enter,
   .pp-reveal,
+  .pp-tab-enter,
+  .pp-sheet-enter,
   .pp-splash-bar,
   .animate-pulse,
   .animate-ping,

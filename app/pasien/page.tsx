@@ -67,14 +67,14 @@ export default function PasienSplashPage() {
             </p>
           </div>
 
-          <div className="space-y-4 rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] p-5 shadow-[var(--pp-shadow)] lg:p-7">
+          <div className="space-y-4 rounded-[28px] border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] p-6 shadow-[var(--pp-shadow)] lg:p-8">
             <div className="h-[2px] w-full overflow-hidden rounded-full bg-[var(--pp-soft)]">
               <div className="pp-splash-bar h-full w-2/3 rounded-full bg-[var(--pp-accent)]" />
             </div>
             <button
               type="button"
               onClick={() => router.replace(target)}
-              className="pp-accent-btn w-full rounded-xl py-3.5 text-xs font-semibold"
+              className="pp-accent-btn min-h-12 w-full rounded-full py-3.5 text-xs font-semibold cursor-pointer"
             >
               Masuk ke Portal
             </button>

@@ -6,6 +6,7 @@ import type { MetadataRoute } from 'next'
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: '/pasien',
     name: 'Salsa Dental — Portal Pasien',
     short_name: 'Salsa Dental',
     description:
@@ -13,9 +14,10 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: '/pasien',
     scope: '/',
     display: 'standalone',
+    display_override: ['standalone', 'minimal-ui'],
     orientation: 'portrait',
     background_color: '#FAF7F5',
-    theme_color: '#D08080',
+    theme_color: '#FAF7F5',
     lang: 'id',
     categories: ['health', 'medical'],
     icons: [

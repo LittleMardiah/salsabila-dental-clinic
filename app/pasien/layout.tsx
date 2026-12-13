@@ -6,7 +6,7 @@ export const metadata: Metadata = {
     template: '%s · Salsa Dental',
   },
   description:
-    'Portal pasien Salsabila Dental Clinic: rekam medis read-only, peta gigi FDI, jadwal kontrol, dan antrean klinik.',
+    'Portal pasien Salsabila Dental Clinic: rekam medis, peta kondisi 32 gigi, jadwal kontrol, dan antrean klinik.',
   applicationName: 'Salsa Dental Patient Portal',
   manifest: '/manifest.webmanifest',
   appleWebApp: {

@@ -165,8 +165,9 @@ export default function PasienProfilPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[var(--pp-accent)]" />
+      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 px-4 text-center">
+        <Loader2 className="h-5 w-5 animate-spin text-[var(--pp-accent)]" />
+        <p className="text-xs text-[var(--pp-muted)]">Memuat profil pasien...</p>
       </div>
     )
   }
@@ -174,18 +175,18 @@ export default function PasienProfilPage() {
   const patient = profile?.patient
 
   return (
-    <div className="pp-reveal space-y-6 px-6 py-5 md:px-0 md:py-8 lg:space-y-8">
+    <div className="space-y-6 px-4 sm:px-6 py-5 md:px-0 md:py-8 lg:space-y-8">
       <div className="space-y-1">
         <p className="text-xs font-medium text-[var(--pp-accent)]">
           Identitas Pasien
         </p>
-        <h1 className="font-editorial text-[30px] font-semibold leading-none tracking-tight text-[var(--pp-text)] md:text-[40px]">
-          Profil Saya
+        <h1 className="font-editorial text-[32px] font-semibold leading-tight tracking-tight text-[var(--pp-text)] md:text-[42px]">
+          Profil <span className="font-normal italic text-[var(--pp-accent)]">Saya</span>
         </h1>
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.2fr)] xl:items-start">
-      <section className="pp-card space-y-4 rounded-[26px] p-5 md:p-6 xl:col-start-1 xl:row-start-1">
+      <section className="pp-card space-y-4 rounded-[28px] p-5 sm:p-6 xl:col-start-1 xl:row-start-1">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-medium text-[var(--pp-muted)]">
@@ -211,7 +212,7 @@ export default function PasienProfilPage() {
             <button
               type="button"
               onClick={copyRm}
-              className="inline-flex min-h-11 sm:min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] px-3 py-2 text-xs font-semibold text-[var(--pp-text)] transition-[border-color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 hover:border-[var(--pp-accent)]"
+              className="inline-flex min-h-11 sm:min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--pp-text)] transition-[border-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] motion-reduce:active:scale-100 hover:border-[var(--pp-accent)] cursor-pointer"
             >
               <Copy className="h-3.5 w-3.5" />
               Salin No. RM
@@ -357,7 +358,7 @@ export default function PasienProfilPage() {
         <button
           type="button"
           onClick={installApp}
-          className={`min-h-11 sm:min-h-10 shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold transition-transform duration-150 active:scale-[0.96] motion-reduce:active:scale-100 ${
+          className={`min-h-11 sm:min-h-10 shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] motion-reduce:active:scale-100 cursor-pointer ${
             standalone
               ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
               : 'pp-accent-btn'
@@ -379,7 +380,7 @@ export default function PasienProfilPage() {
       <button
         type="button"
         onClick={logout}
-        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] py-3 text-xs font-semibold text-rose-700 transition-[border-color,transform] duration-150 active:scale-[0.96] motion-reduce:active:scale-100 hover:border-rose-500/40 dark:text-rose-300 xl:col-start-1 xl:row-start-5"
+        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] py-3 text-xs font-semibold text-rose-700 transition-[border-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] motion-reduce:active:scale-100 hover:border-rose-500/40 dark:text-rose-300 cursor-pointer xl:col-start-1 xl:row-start-5"
       >
         <LogOut className="h-4 w-4" />
         Keluar Akun
@@ -394,7 +395,7 @@ export default function PasienProfilPage() {
             onClick={() => setInstallSheet(false)}
             className="absolute inset-0"
           />
-          <div className="pp-sheet-safe relative w-full max-w-[480px] space-y-4 rounded-t-[30px] border-t border-[var(--pp-hairline)] bg-[var(--pp-elevated)] p-6 shadow-2xl sm:rounded-[30px] sm:border">
+          <div className="pp-sheet-safe pp-sheet-enter relative w-full max-w-[480px] space-y-4 rounded-t-[30px] border-t border-[var(--pp-hairline)] bg-[var(--pp-elevated)] p-6 shadow-2xl sm:rounded-[30px] sm:border">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs font-medium text-[var(--pp-accent)]">

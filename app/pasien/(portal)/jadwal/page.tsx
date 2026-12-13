@@ -69,7 +69,7 @@ export default function PasienJadwalPage() {
 
   if (loading && !overview) {
     return (
-      <div className="space-y-5 px-6 py-6 md:px-0 md:py-8 lg:grid lg:grid-cols-2 lg:gap-5 lg:space-y-0">
+      <div className="space-y-5 px-4 sm:px-6 py-6 md:px-0 md:py-8 lg:grid lg:grid-cols-2 lg:gap-5 lg:space-y-0">
         <div className="h-24 animate-pulse rounded-2xl bg-[var(--pp-soft)] lg:col-span-2" />
         <div className="h-56 animate-pulse rounded-2xl bg-[var(--pp-soft)]" />
         <div className="h-56 animate-pulse rounded-2xl bg-[var(--pp-soft)]" />
@@ -78,38 +78,38 @@ export default function PasienJadwalPage() {
   }
 
   return (
-    <div className="pp-reveal space-y-6 px-6 py-5 md:px-0 md:py-8 lg:space-y-8">
+    <div className="space-y-6 px-4 sm:px-6 py-5 md:px-0 md:py-8 lg:space-y-8">
       <div className="space-y-1">
         <p className="text-xs font-medium text-[var(--pp-accent)]">
           Sinkronisasi Klinik
         </p>
-        <h1 className="font-editorial text-[30px] font-semibold leading-none tracking-tight text-[var(--pp-text)] md:text-[40px]">
-          Jadwal &amp; Antrean
+        <h1 className="font-editorial text-[32px] font-semibold leading-tight tracking-tight text-[var(--pp-text)] md:text-[42px]">
+          Jadwal &amp; <span className="font-normal italic text-[var(--pp-accent)]">Antrean</span>
         </h1>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
-      <section className="pp-card space-y-4 rounded-[26px] p-5 md:p-6">
+      <section className="pp-card space-y-5 rounded-[28px] p-5 sm:p-6">
         <div className="flex items-center justify-between">
           <span className="text-xs font-medium text-[var(--pp-muted)]">
             Antrean hari ini
           </span>
-          <span className="text-xs font-medium text-[var(--pp-accent)]">
+          <span className="rounded-full bg-[var(--pp-accent-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--pp-accent)]">
             {clinicOpen ? 'Aktif' : 'Klinik Tutup'}
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-3">
-          <div>
+        <div className="grid grid-cols-2">
+          <div className="border-r border-[var(--pp-hairline)] pr-4">
             <p className="text-xs text-[var(--pp-secondary)]">Sedang Dilayani</p>
-            <p className="mt-0.5 font-mono-tech text-3xl font-semibold tabular-nums text-[var(--pp-text)]">
+            <p className="mt-1 font-editorial text-4xl font-normal leading-none tabular-nums text-[var(--pp-text)] md:text-5xl">
               {clinicOpen ? overview?.servingLabel || '—' : 'Tutup'}
             </p>
           </div>
-          <div className="text-right">
+          <div className="pl-5 text-right">
             <p className="text-xs text-[var(--pp-secondary)]">Nomor Anda</p>
             <p
-              className={`mt-0.5 font-mono-tech text-3xl font-semibold tabular-nums ${
+              className={`mt-1 font-editorial text-4xl font-normal leading-none tabular-nums md:text-5xl ${
                 queue ? 'text-[var(--pp-accent)]' : 'text-[var(--pp-muted)]'
               }`}
             >
@@ -119,7 +119,7 @@ export default function PasienJadwalPage() {
         </div>
 
         {queue ? (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] p-3 text-xs text-[var(--pp-secondary)]">
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] px-4 py-3 text-xs text-[var(--pp-secondary)]">
             <span>
               Status: <strong className="font-semibold text-[var(--pp-text)]">{queue.statusLabel}</strong>
             </span>
@@ -133,7 +133,7 @@ export default function PasienJadwalPage() {
               type="button"
               onClick={takeQueue}
               disabled={taking || !clinicOpen}
-              className="pp-accent-btn inline-flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+              className="pp-accent-btn inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full py-3 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             >
               {taking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
               {taking
@@ -142,9 +142,9 @@ export default function PasienJadwalPage() {
                   ? 'Ambil Nomor Antrean Hari Ini'
                   : 'Klinik Tutup · Antrean Dibuka Saat Buka'}
             </button>
-            <p className="text-xs leading-relaxed text-[var(--pp-muted)]">
-              Nomor yang Anda ambil langsung tercatat di meja pendaftaran klinik. Tidak ada estimasi waktu
-              tunggu; pantau nomor yang sedang dilayani.
+            <p className="text-xs leading-relaxed text-pretty text-[var(--pp-muted)]">
+              Nomor yang Anda ambil langsung tercatat di meja pendaftaran klinik. Pantau pergerakan
+              nomor yang sedang dilayani secara langsung dari halaman ini.
             </p>
           </>
         )}
@@ -185,7 +185,7 @@ export default function PasienJadwalPage() {
                   type="button"
                   onClick={() => setOpenGuide(isOpen ? '' : guide.id)}
                   aria-expanded={isOpen}
-                  className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left"
+                  className="flex min-h-12 w-full items-center justify-between gap-2 px-4 py-3.5 text-left cursor-pointer"
                 >
                   <div>
                     <span className="text-xs font-medium text-[var(--pp-accent)]">
@@ -196,7 +196,7 @@ export default function PasienJadwalPage() {
                   <span className="font-mono-tech text-sm text-[var(--pp-secondary)]">{isOpen ? '−' : '+'}</span>
                 </button>
                 <div
-                  className="grid transition-[grid-template-rows] duration-300 ease-out"
+                  className="grid transition-[grid-template-rows] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)]"
                   style={{ gridTemplateRows: isOpen ? '1fr' : '0fr' }}
                 >
                   <div className="overflow-hidden">
