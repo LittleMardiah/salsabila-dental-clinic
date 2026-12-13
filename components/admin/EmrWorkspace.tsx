@@ -8,18 +8,21 @@ import {
   CheckCircle2,
   Copy,
   Edit3,
+  History,
+  Mail,
+  Phone,
   Search,
   SlidersHorizontal,
   Trash2,
   Upload,
   X,
-  ZoomIn,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import PhotoLightbox, { type LightboxPhoto } from '@/components/admin/PhotoLightbox'
+import ClinicalPhotoThumb from '@/components/admin/ClinicalPhotoThumb'
+import EmrModals from '@/components/admin/EmrModals'
 import {
   DangerConfirmModal,
-  SolidModal,
   type DangerConfirmState,
 } from '@/components/ui/sanctuary'
 import {
@@ -334,7 +337,7 @@ export default function EmrWorkspace({
         )
       }
     },
-    [activeOperator, queues, loadQueueOptions, loadHistory]
+    [queues, loadQueueOptions, loadHistory]
   )
 
   useEffect(() => {
@@ -606,126 +609,244 @@ export default function EmrWorkspace({
 
   /* ------------------------------------------------------------------ LIST */
   if (viewMode === 'list') {
+    const isFiltering = search.trim().length > 0
+
     return (
-      <div className="space-y-6">
-        <div>
-          <span className={`text-xs font-medium ${theme.roseLabel}`}>Rekam Medis Elektronik</span>
-          <h2 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight">
-            Pilih Pasien untuk EMR
-          </h2>
+      <div className="space-y-5 sm:space-y-6">
+        {/* Directory Header & Unified Search Bar */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold tracking-[-0.02em] text-[var(--adm-text)]">
+              Pilih Pasien untuk EMR
+            </h1>
+            <p className="mt-1 text-xs text-[var(--adm-text-muted)]">
+              Rekam Medis Elektronik · Pilih pasien untuk membuka odontogram FDI dan riwayat klinis
+            </p>
+          </div>
+
+          <div className="adm-recessed relative flex items-center h-10 rounded-xl w-full lg:w-96 shrink-0">
+            <Search
+              className="w-4 h-4 ml-3.5 shrink-0 text-[var(--adm-text-subtle)] pointer-events-none"
+              strokeWidth={1.85}
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari nama, No. RM, nomor HP, atau email..."
+              aria-label="Cari pasien EMR"
+              className="w-full h-full bg-transparent pl-2.5 pr-9 text-sm text-[var(--adm-text)] placeholder:text-[var(--adm-text-subtle)] focus:outline-none"
+            />
+            {isFiltering && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Hapus pencarian pasien"
+                className="absolute right-1.5 inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--adm-text-subtle)] hover:text-[var(--adm-text)] hover:bg-[var(--adm-elevated)] transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="relative">
-          <Search className={`w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 ${theme.textSubtle}`} />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nama, No. RM, nomor HP, atau email..."
-            className={`w-full pl-11 pr-4 py-3.5 rounded-2xl border text-sm focus:outline-none focus:border-[#D08080] ${theme.inputBg}`}
-          />
-        </div>
+        {/* Desktop & Tablet Patient Ledger (md+) */}
+        <div className="hidden md:block adm-card rounded-2xl overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-[var(--adm-hairline)] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-sm font-semibold text-[var(--adm-text)]">
+              <span>Direktori Pasien</span>
+              <span className="font-mono-tech text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-md bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] text-[var(--adm-text-muted)]">
+                {isFiltering ? `${filteredPatients.length}/${patients.length}` : patients.length}
+              </span>
+            </div>
+            {isFiltering && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="inline-flex items-center gap-1 text-xs font-medium text-[var(--adm-accent)] hover:underline underline-offset-4 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Hapus filter</span>
+              </button>
+            )}
+          </div>
 
-        <div className={`hidden overflow-hidden rounded-3xl border sm:block ${theme.elevatedCard}`}>
-          <table className="w-full table-fixed text-left border-collapse text-xs sm:text-sm">
-            <colgroup>
-              <col className="w-10 sm:w-12" />
-              <col />
-              <col className="w-20 sm:w-28" />
-              <col className="hidden lg:table-column lg:w-44" />
-              <col className="w-20 sm:w-24" />
-            </colgroup>
-            <thead>
-              <tr className={`border-b ${theme.hairline} text-[10px] sm:text-xs font-medium ${theme.textSubtle}`}>
-                <th className="py-3 px-2 sm:px-4">No</th>
-                <th className="py-3 px-2 sm:px-4">Nama Lengkap</th>
-                <th className="py-3 px-2 sm:px-4">No. HP</th>
-                <th className="hidden lg:table-cell py-3 px-2 sm:px-4">Email</th>
-                <th className="py-3 px-2 sm:px-4 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className={`divide-y ${theme.divideHairline} text-sm`}>
-              {loadingPatients ? (
-                <tr>
-                  <td colSpan={5} className={`py-10 text-center text-xs ${theme.textMuted}`}>
-                    Memuat data pasien...
-                  </td>
+          <div className="w-full overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="bg-[var(--adm-recessed)] border-b border-[var(--adm-hairline)] text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--adm-text-subtle)]">
+                  <th className="py-2.5 pl-5 pr-3 w-14 whitespace-nowrap">No</th>
+                  <th className="py-2.5 px-3">Pasien &amp; No. RM</th>
+                  <th className="py-2.5 px-3 w-[176px] whitespace-nowrap">Kontak HP</th>
+                  <th className="hidden lg:table-cell py-2.5 px-3 w-[250px] whitespace-nowrap">
+                    Email
+                  </th>
+                  <th className="py-2.5 pl-3 pr-5 w-[144px] text-right whitespace-nowrap">Aksi</th>
                 </tr>
-              ) : filteredPatients.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className={`py-10 text-center text-xs ${theme.textMuted}`}>
-                    Tidak ada pasien ditemukan.
-                  </td>
-                </tr>
-              ) : (
-                filteredPatients.map((patient, index) => (
-                  <tr key={patient.id} className="transition-colors hover:bg-[#D08080]/[0.04]">
-                    <td className={`py-3 px-2 sm:px-4 text-[10px] sm:text-xs font-semibold ${theme.roseLabel}`}>
-                      {String(index + 1).padStart(2, '0')}
-                    </td>
-                    <td className="py-3 px-2 sm:px-4 font-medium break-words">
-                      {patient.name}
-                      <span className={`block font-mono-tech text-[10px] font-normal ${theme.textSubtle}`}>
-                        {patient.noRm || 'No. RM belum diterbitkan'}
-                      </span>
-                    </td>
-                    <td className={`py-3 px-2 sm:px-4 text-[10px] sm:text-xs break-words ${theme.textMuted}`}>
-                      {patient.phone || '-'}
-                    </td>
-                    <td className={`hidden lg:table-cell py-3 px-2 sm:px-4 text-xs break-all ${theme.textSubtle}`}>
-                      {patient.email || '-'}
-                    </td>
-                    <td className="py-3 px-2 sm:px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => openPatient(patient)}
-                        className={`min-h-10 w-full px-2 sm:w-auto sm:px-3 rounded-full border text-[10px] sm:text-xs font-medium hover:border-[#D08080] transition-colors cursor-pointer ${theme.pillSurface}`}
-                      >
-                        Kelola EMR
-                      </button>
+              </thead>
+              <tbody className="divide-y divide-[var(--adm-hairline)]">
+                {loadingPatients ? (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="py-12 text-center text-xs text-[var(--adm-text-muted)]"
+                    >
+                      Memuat data pasien...
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : filteredPatients.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-12 text-center space-y-2">
+                      <p className="text-xs sm:text-sm text-[var(--adm-text-muted)]">
+                        {isFiltering
+                          ? `Tidak ada pasien yang cocok dengan “${search.trim()}”.`
+                          : 'Belum ada data pasien terdaftar.'}
+                      </p>
+                      {isFiltering && (
+                        <button
+                          type="button"
+                          onClick={() => setSearch('')}
+                          className="inline-flex h-9 items-center gap-1.5 px-3.5 rounded-xl bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] text-xs font-medium text-[var(--adm-text)] hover:border-[var(--adm-accent)] cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5 text-[var(--adm-accent)]" />
+                          <span>Reset Pencarian</span>
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredPatients.map((patient, index) => (
+                    <tr
+                      key={patient.id}
+                      className="transition-colors duration-150 hover:bg-[var(--adm-surface-hover)]"
+                    >
+                      <td className="py-3 pl-5 pr-3 align-middle whitespace-nowrap font-mono-tech text-xs font-semibold tabular-nums text-[var(--adm-text-subtle)]">
+                        {String(index + 1).padStart(2, '0')}
+                      </td>
+                      <td className="py-3 px-3 align-middle min-w-[200px]">
+                        <div className="font-semibold text-sm text-[var(--adm-text)] leading-snug">
+                          {patient.name}
+                        </div>
+                        <div className="mt-0.5 font-mono-tech text-[11px] tabular-nums text-[var(--adm-text-subtle)]">
+                          {patient.noRm || 'No. RM belum terbit'}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 align-middle whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5 font-mono-tech text-xs tabular-nums text-[var(--adm-text-muted)]">
+                          {patient.phone ? (
+                            <>
+                              <Phone className="w-3 h-3 opacity-55 shrink-0" />
+                              <span>{patient.phone}</span>
+                            </>
+                          ) : (
+                            <span className="text-[var(--adm-text-subtle)]">—</span>
+                          )}
+                        </div>
+                        {patient.email && (
+                          <div
+                            title={patient.email}
+                            className="lg:hidden mt-0.5 max-w-[190px] truncate text-[11px] text-[var(--adm-text-subtle)]"
+                          >
+                            {patient.email}
+                          </div>
+                        )}
+                      </td>
+                      <td className="hidden lg:table-cell py-3 px-3 align-middle max-w-[250px]">
+                        {patient.email ? (
+                          <div
+                            title={patient.email}
+                            className="flex items-center gap-1.5 text-xs text-[var(--adm-text-muted)] min-w-0"
+                          >
+                            <Mail className="w-3 h-3 opacity-55 shrink-0" />
+                            <span className="truncate">{patient.email}</span>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-[var(--adm-text-subtle)]">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 pl-3 pr-5 align-middle text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => openPatient(patient)}
+                          className="inline-flex h-9 items-center justify-center gap-1.5 px-4 rounded-xl bg-[var(--adm-accent-soft)] hover:bg-[var(--adm-accent)] hover:text-white dark:hover:text-[#0E0F12] text-xs font-semibold text-[var(--adm-accent)] transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <span>Kelola EMR</span>
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
 
-        {/* Mobile: cards keep the list readable and tappable on small screens. */}
-        <div className={`sm:hidden overflow-hidden rounded-3xl border ${theme.elevatedCard}`}>
+        {/* Mobile Patient Cards (< md) */}
+        <div className="md:hidden adm-card rounded-2xl overflow-hidden divide-y divide-[var(--adm-hairline)]">
           {loadingPatients ? (
-            <p className={`py-10 text-center text-xs ${theme.textMuted}`}>Memuat data pasien...</p>
+            <div className="p-8 text-center text-xs text-[var(--adm-text-muted)]">
+              Memuat data pasien...
+            </div>
           ) : filteredPatients.length === 0 ? (
-            <p className={`py-10 text-center text-xs ${theme.textMuted}`}>Tidak ada pasien ditemukan.</p>
+            <div className="p-8 text-center space-y-2">
+              <p className="text-xs text-[var(--adm-text-muted)]">
+                {isFiltering
+                  ? `Tidak ada pasien cocok untuk “${search.trim()}”.`
+                  : 'Belum ada data pasien terdaftar.'}
+              </p>
+              {isFiltering && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="inline-flex h-9 items-center gap-1.5 px-3.5 rounded-xl bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] text-xs font-medium text-[var(--adm-text)] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5 text-[var(--adm-accent)]" />
+                  <span>Reset Pencarian</span>
+                </button>
+              )}
+            </div>
           ) : (
-            <div className={`divide-y ${theme.divideHairline}`}>
-              {filteredPatients.map((patient, index) => (
-                <div key={patient.id} className="space-y-2.5 p-4">
+            filteredPatients.map((patient, index) => (
+              <article key={patient.id} className="p-4 space-y-3">
+                <div className="min-w-0">
                   <div className="flex items-baseline gap-2">
-                    <span className={`text-[11px] font-semibold tabular-nums ${theme.roseLabel}`}>
+                    <span className="font-mono-tech text-[11px] font-semibold tabular-nums text-[var(--adm-text-subtle)] shrink-0">
                       {String(index + 1).padStart(2, '0')}
                     </span>
-                    <span className="min-w-0 break-words text-sm font-medium">{patient.name}</span>
+                    <h3 className="text-sm font-semibold text-[var(--adm-text)] break-words">
+                      {patient.name}
+                    </h3>
                   </div>
-                  <p className={`pl-6 font-mono-tech text-[10px] ${theme.textSubtle}`}>
-                    {patient.noRm || 'No. RM belum diterbitkan'}
+                  <p className="mt-0.5 pl-6 font-mono-tech text-[11px] tabular-nums text-[var(--adm-text-subtle)]">
+                    {patient.noRm || 'No. RM belum terbit'}
                   </p>
-                  <div className="space-y-0.5 pl-6">
-                    <p className={`break-all text-xs ${theme.textMuted}`}>{patient.phone || '-'}</p>
-                    {patient.email && (
-                      <p className={`break-all text-[11px] ${theme.textSubtle}`}>{patient.email}</p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => openPatient(patient)}
-                    className={`min-h-11 w-full touch-manipulation rounded-full border px-3 text-xs font-medium transition-colors hover:border-[#D08080] cursor-pointer ${theme.pillSurface}`}
-                  >
-                    Kelola EMR
-                  </button>
                 </div>
-              ))}
-            </div>
+
+                <div className="pl-6 space-y-1 text-xs border-t border-[var(--adm-hairline)] pt-2.5">
+                  <div className="flex items-center gap-1.5 font-mono-tech tabular-nums text-[var(--adm-text-muted)]">
+                    <Phone className="w-3 h-3 opacity-55 shrink-0" />
+                    <span className="whitespace-nowrap">{patient.phone || '—'}</span>
+                  </div>
+                  {patient.email && (
+                    <div
+                      title={patient.email}
+                      className="flex items-center gap-1.5 text-[var(--adm-text-subtle)] min-w-0"
+                    >
+                      <Mail className="w-3 h-3 opacity-55 shrink-0" />
+                      <span className="truncate">{patient.email}</span>
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => openPatient(patient)}
+                  className="h-10 w-full touch-manipulation rounded-xl bg-[var(--adm-accent-soft)] hover:bg-[var(--adm-accent)] hover:text-white dark:hover:text-[#0E0F12] px-4 text-xs font-semibold text-[var(--adm-accent)] transition-colors cursor-pointer"
+                >
+                  Kelola EMR
+                </button>
+              </article>
+            ))
           )}
         </div>
       </div>
@@ -733,39 +854,50 @@ export default function EmrWorkspace({
   }
 
   /* ------------------------------------------------------------------ FORM */
-  const quadrantCards: { key: 'ur' | 'ul' | 'lr' | 'll'; title: string }[] = [
-    { key: 'ur', title: 'Rahang Atas Kanan' },
-    { key: 'ul', title: 'Rahang Atas Kiri' },
-    { key: 'lr', title: 'Rahang Bawah Kanan' },
-    { key: 'll', title: 'Rahang Bawah Kiri' },
+  const quadrantCards: { key: 'ur' | 'ul' | 'lr' | 'll'; title: string; code: string }[] = [
+    { key: 'ur', title: 'Rahang Atas Kanan', code: 'Q1' },
+    { key: 'ul', title: 'Rahang Atas Kiri', code: 'Q2' },
+    { key: 'lr', title: 'Rahang Bawah Kanan', code: 'Q4' },
+    { key: 'll', title: 'Rahang Bawah Kiri', code: 'Q3' },
   ]
 
+  const totalTeethMapped =
+    teethQuadrants.ur.length +
+    teethQuadrants.ul.length +
+    teethQuadrants.lr.length +
+    teethQuadrants.ll.length
+  const activeFindingsCount = Object.keys(toothMarks).length
+
   return (
-    <div ref={topRef} className="min-w-0 space-y-5 sm:space-y-8">
-      <form onSubmit={handleSaveEmr} className="min-w-0 space-y-5 sm:space-y-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
+    <div ref={topRef} className="min-w-0 space-y-5 adm-panel-shift">
+      <form onSubmit={handleSaveEmr} className="min-w-0 space-y-5">
+        {/* Top Workspace Header Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 space-y-1">
             <button
               type="button"
               onClick={() => {
                 setViewMode('list')
                 setEditingVisitId(null)
               }}
-              className={`inline-flex items-center gap-1.5 text-xs font-medium ${theme.textSubtle} hover:text-[#D08080] mb-1.5 cursor-pointer`}
+              className="inline-flex min-h-8 items-center gap-1.5 text-xs font-medium text-[var(--adm-text-muted)] hover:text-[var(--adm-accent)] transition-colors cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" strokeWidth={1.85} />
               <span>Kembali ke Daftar Pasien EMR</span>
             </button>
-            <h2 className="text-xl sm:text-3xl font-semibold tracking-tight break-words">
-              {editingVisitId ? 'Edit EMR' : 'EMR'} —{' '}
-              <span className={theme.roseAccent}>{selectedPatient?.name}</span>
-            </h2>
-            <p className={`mt-1 font-mono-tech text-[10px] uppercase tracking-[0.16em] ${theme.textSubtle}`}>
-              {selectedPatient?.noRm || 'No. RM belum diterbitkan'}
-            </p>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[var(--adm-text)] break-words">
+                {editingVisitId ? 'Edit EMR' : 'EMR'} —{' '}
+                <span className="text-[var(--adm-accent)]">{selectedPatient?.name}</span>
+              </h1>
+              <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] font-mono-tech text-[11px] font-semibold tracking-[0.04em] tabular-nums text-[var(--adm-text-muted)]">
+                {selectedPatient?.noRm || 'No. RM belum terbit'}
+              </span>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {editingVisitId && (
               <button
                 type="button"
@@ -776,290 +908,324 @@ export default function EmrWorkspace({
                   resetOdontogram()
                   setForm({ ...emptyForm('drg. Salsabila'), queueId: queueOptions[0]?.id || 0 })
                 }}
-                className={`min-h-11 px-4 py-2.5 rounded-full border text-xs font-medium cursor-pointer ${theme.pillSurface}`}
+                className="inline-flex h-10 items-center gap-1.5 px-4 rounded-xl bg-[var(--adm-elevated)] border border-[var(--adm-hairline)] hover:border-[var(--adm-accent)] text-xs font-semibold text-[var(--adm-text)] transition-colors cursor-pointer"
               >
-                Batal Edit
+                <X className="w-3.5 h-3.5 text-[var(--adm-accent)]" />
+                <span>Batal Edit</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* ODONTOGRAM */}
-        <div className={`min-w-0 rounded-3xl border p-4 sm:p-7 space-y-4 sm:space-y-5 ${theme.elevatedCard}`}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <span className={`text-xs font-medium ${theme.roseLabel}`}>
-                Standar FDI (32 Gigi Dewasa) &amp; Kustomisasi
-              </span>
-              <h3 className="mt-0.5 text-base font-semibold">
-                Peta Gigi Interaktif / Unggah Scan Rahang
-              </h3>
+        {/* ================================== SPLIT-COLUMN CLINICAL WORKSPACE */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* LEFT COLUMN (lg:col-span-7): Interactive Odontogram FDI / Jaw Scan */}
+          <section className="lg:col-span-7 lg:sticky lg:top-20 adm-card min-w-0 rounded-2xl p-5 space-y-4">
+            {/* Panel Header + Mode Controls */}
+            <div className="flex flex-col gap-3 pb-4 border-b border-[var(--adm-hairline)]">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--adm-text-subtle)]">
+                    Standar FDI · 32 Gigi Dewasa
+                  </span>
+                  <h2 className="mt-0.5 text-base font-bold text-[var(--adm-text)]">
+                    Peta Gigi Interaktif / Unggah Scan Rahang
+                  </h2>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setEditTeethStructure((prev) => !prev)}
+                  className={`inline-flex h-9 items-center gap-1.5 px-3.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    editTeethStructure
+                      ? 'bg-[var(--adm-accent)] text-white dark:text-[#0E0F12]'
+                      : 'bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] text-[var(--adm-text)] hover:border-[var(--adm-accent)]'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                  <span>{editTeethStructure ? 'Selesai Edit Gigi' : 'Edit Susunan Gigi'}</span>
+                </button>
+              </div>
+
+              <div className="adm-track inline-flex flex-wrap items-center p-1 rounded-xl gap-1 self-start">
+                {[
+                  { id: 'blank', label: 'Kosongkan' },
+                  { id: 'interactive', label: 'Odontogram FDI' },
+                  { id: 'scan', label: 'Unggah Scan Rahang' },
+                ].map((mode) => {
+                  const active = odontoMode === mode.id
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => {
+                        if (mode.id === 'blank') {
+                          if (Object.keys(toothMarks).length > 0) {
+                            setDangerConfirm({
+                              title: 'Kosongkan Semua Tanda Gigi?',
+                              message:
+                                'Seluruh penanda kondisi pada peta odontogram saat ini akan dibersihkan.',
+                              confirmLabel: 'Ya, Kosongkan',
+                              onConfirm: () => {
+                                setToothMarks({})
+                                setOdontoMode('blank')
+                                setDangerConfirm(null)
+                              },
+                            })
+                          } else {
+                            setOdontoMode('blank')
+                          }
+                        } else {
+                          setOdontoMode(mode.id as 'interactive' | 'scan')
+                        }
+                      }}
+                      className={`h-8 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'adm-pill-active text-[var(--adm-accent)]'
+                          : 'border border-transparent text-[var(--adm-text-muted)] hover:text-[var(--adm-text)]'
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              {[
-                { id: 'blank', label: 'Kosongkan' },
-                { id: 'interactive', label: 'Odontogram FDI' },
-                { id: 'scan', label: 'Unggah Scan Rahang' },
-              ].map((mode) => (
-                <button
-                  key={mode.id}
-                  type="button"
-                  onClick={() => {
-                    if (mode.id === 'blank') {
-                      if (Object.keys(toothMarks).length > 0) {
+            {/* Edit Structure Helper Strip */}
+            {editTeethStructure && (
+              <div className="bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] rounded-xl p-3.5 space-y-3">
+                <p className="text-xs leading-relaxed text-[var(--adm-text-muted)]">
+                  <span className="font-semibold text-[var(--adm-accent)]">
+                    Mode Edit Susunan Gigi Aktif:
+                  </span>{' '}
+                  Tambah nomor gigi baru (misal: 19, 29, atau gigi susu 51–85) atau klik tanda{' '}
+                  <strong className="text-[var(--adm-text)]">×</strong> pada kotak gigi untuk
+                  menghapus.
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={newToothQuadrant}
+                    onChange={(e) => setNewToothQuadrant(e.target.value as typeof newToothQuadrant)}
+                    className="bg-[var(--adm-elevated)] border border-[var(--adm-hairline)] h-9 flex-1 min-w-[160px] px-3 rounded-lg text-xs text-[var(--adm-text)] focus:outline-none focus:border-[var(--adm-accent)]"
+                    aria-label="Pilih kuadran gigi"
+                  >
+                    <option value="ur">Rahang Atas Kanan (11–18)</option>
+                    <option value="ul">Rahang Atas Kiri (21–28)</option>
+                    <option value="lr">Rahang Bawah Kanan (41–48)</option>
+                    <option value="ll">Rahang Bawah Kiri (31–38)</option>
+                  </select>
+                  <input
+                    type="text"
+                    maxLength={2}
+                    value={newToothInput}
+                    onChange={(e) => setNewToothInput(e.target.value)}
+                    placeholder="No. Gigi"
+                    className="bg-[var(--adm-elevated)] border border-[var(--adm-hairline)] h-9 w-24 px-3 rounded-lg text-xs font-mono-tech tabular-nums text-[var(--adm-text)] focus:outline-none focus:border-[var(--adm-accent)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddToothNumber}
+                    className="h-9 px-3.5 rounded-lg bg-[var(--adm-accent)] hover:bg-[var(--adm-accent-hover)] text-white dark:text-[#0E0F12] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    + Tambah Gigi
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Jaw Scan Mode */}
+            {odontoMode === 'scan' && (
+              <div className="space-y-3">
+                <label className="adm-recessed flex min-h-28 flex-col items-center justify-center py-6 px-5 rounded-xl border-dashed !border-[var(--adm-accent)]/45 cursor-pointer hover:border-[var(--adm-accent)] transition-colors">
+                  <Upload className="w-5 h-5 text-[var(--adm-accent)]" strokeWidth={1.85} />
+                  <span className="mt-2 text-xs font-semibold text-[var(--adm-text)]">
+                    Unggah Foto Intraoral / Scan Rontgen Rahang
+                  </span>
+                  <span className="mt-0.5 text-[11px] text-[var(--adm-text-subtle)]">
+                    Format JPG atau PNG
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (file) {
+                        setJawScanFile(file)
+                        setJawScanPreview(URL.createObjectURL(file))
+                      }
+                    }}
+                  />
+                </label>
+
+                {jawScanPreview && (
+                  <div className="relative inline-block">
+                    <ClinicalPhotoThumb
+                      src={jawScanPreview}
+                      name={jawScanFile?.name || 'Scan Rahang'}
+                      size="scan"
+                      onOpen={() => openSinglePhotoViewer(jawScanPreview, 'Scan Rahang')}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
                         setDangerConfirm({
-                          title: 'Kosongkan Semua Tanda Gigi?',
-                          message: 'Seluruh penanda kondisi pada peta odontogram saat ini akan dibersihkan.',
-                          confirmLabel: 'Ya, Kosongkan',
+                          title: 'Hapus Foto Scan Rahang?',
+                          message:
+                            'Gambar scan rontgen/rahang yang diunggah akan dihapus dari lembar EMR ini.',
+                          confirmLabel: 'Hapus Gambar',
                           onConfirm: () => {
-                            setToothMarks({})
-                            setOdontoMode('blank')
+                            setJawScanFile(null)
+                            setJawScanPreview(null)
                             setDangerConfirm(null)
                           },
                         })
-                      } else {
-                        setOdontoMode('blank')
                       }
-                    } else {
-                      setOdontoMode(mode.id as 'interactive' | 'scan')
-                    }
-                  }}
-                  className={`min-h-10 px-3.5 py-2 rounded-full border text-xs font-medium transition-colors cursor-pointer ${
-                    odontoMode === mode.id
-                      ? 'bg-[#D08080] border-[#D08080] text-white'
-                      : theme.pillSurface
-                  }`}
-                >
-                  {mode.label}
-                </button>
-              ))}
-
-              <button
-                type="button"
-                onClick={() => setEditTeethStructure((prev) => !prev)}
-                className={`inline-flex min-h-10 items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-medium transition-colors cursor-pointer ${
-                  editTeethStructure
-                    ? 'bg-[#8B4F4F] border-[#8B4F4F] text-white'
-                    : `${theme.pillSurface} hover:border-[#D08080]`
-                }`}
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>{editTeethStructure ? 'Selesai Edit Gigi' : 'Edit Susunan Gigi'}</span>
-              </button>
-            </div>
-          </div>
-
-          {editTeethStructure && (
-            <div className={`rounded-2xl border p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 ${theme.inputBg}`}>
-              <div className="min-w-0 text-xs max-w-lg">
-                <span className="font-semibold text-[#D08080]">Mode Edit Susunan Gigi Aktif:</span>{' '}
-                Tambah nomor gigi baru (misal: 19, 29, atau gigi susu 51–85) atau klik tanda{' '}
-                <strong>×</strong> pada kotak gigi untuk menghapus.
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value={newToothQuadrant}
-                  onChange={(e) => setNewToothQuadrant(e.target.value as typeof newToothQuadrant)}
-                  className={`min-h-10 max-w-full min-w-0 flex-1 px-3 py-2 rounded-xl border text-xs sm:flex-none ${theme.inputBg}`}
-                  aria-label="Pilih kuadran gigi"
-                >
-                  <option value="ur">Rahang Atas Kanan (11–18)</option>
-                  <option value="ul">Rahang Atas Kiri (21–28)</option>
-                  <option value="lr">Rahang Bawah Kanan (41–48)</option>
-                  <option value="ll">Rahang Bawah Kiri (31–38)</option>
-                </select>
-                <input
-                  type="text"
-                  maxLength={2}
-                  value={newToothInput}
-                  onChange={(e) => setNewToothInput(e.target.value)}
-                  placeholder="No. Gigi"
-                  className={`w-full min-w-0 px-3 py-2 rounded-xl border text-xs sm:w-28 ${theme.inputBg}`}
-                />
-                <button
-                  type="button"
-                  onClick={handleAddToothNumber}
-                  className="min-h-10 px-3.5 py-2 rounded-xl bg-[#D08080] text-white text-xs font-medium cursor-pointer"
-                >
-                  + Tambah Gigi
-                </button>
-              </div>
-            </div>
-          )}
-
-          {odontoMode === 'scan' && (
-            <div className="space-y-4">
-              <label className="flex min-h-32 flex-col items-center justify-center py-7 px-6 rounded-2xl border border-dashed border-[#D08080]/50 cursor-pointer hover:bg-[#D08080]/5 transition-colors">
-                <Upload className="w-6 h-6 text-[#D08080]" />
-                <span className="mt-2 text-xs font-medium">
-                  Unggah Foto Intraoral / Scan Rontgen Rahang
-                </span>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    if (file) {
-                      setJawScanFile(file)
-                      setJawScanPreview(URL.createObjectURL(file))
-                    }
-                  }}
-                />
-              </label>
-              {jawScanPreview && (
-                <div className="relative inline-block">
-                  <button
-                    type="button"
-                    onClick={() => openSinglePhotoViewer(jawScanPreview, 'Scan Rahang')}
-                    aria-label="Perbesar scan rahang"
-                    className="group relative block cursor-zoom-in"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={jawScanPreview}
-                      alt="Scan Rahang"
-                      className="max-h-56 rounded-2xl border border-[#D08080]/40 transition group-hover:border-[#D08080]"
-                    />
-                    <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[10px] text-white opacity-0 transition group-hover:opacity-100">
-                      <ZoomIn className="h-3 w-3" />
-                      Perbesar
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDangerConfirm({
-                        title: 'Hapus Foto Scan Rahang?',
-                        message: 'Gambar scan rontgen/rahang yang diunggah akan dihapus dari lembar EMR ini.',
-                        confirmLabel: 'Hapus Gambar',
-                        onConfirm: () => {
-                          setJawScanFile(null)
-                          setJawScanPreview(null)
-                          setDangerConfirm(null)
-                        },
-                      })
-                    }
-                    className="absolute top-2 right-2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-rose-600 text-white shadow cursor-pointer"
-                    aria-label="Hapus scan rahang"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span className={`text-xs font-medium ${theme.roseLabel}`}>
-                  Template Tanda Odontogram
-                </span>
-                <span className={`ml-2 text-[11px] ${theme.textSubtle}`}>
-                  {legendItems.length} template aktif
-                </span>
-              </div>
-              {legendItems.length > 0 && (
-                <button
-                  type="button"
-                  onClick={requestClearLegends}
-                  className="inline-flex min-h-10 items-center gap-1.5 px-3 py-2 rounded-full border border-rose-500/40 text-[11px] font-medium text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Hapus Semua Template</span>
-                </button>
-              )}
-            </div>
-
-            <div className="space-y-2 pr-1 sm:max-h-44 sm:overflow-y-auto sm:overscroll-contain">
-              {legendItems.length === 0 ? (
-                <p className={`text-xs py-2 ${theme.textSubtle}`}>
-                  Belum ada template. Tambahkan tanda baru untuk mulai memetakan kondisi gigi.
-                </p>
-              ) : (
-                legendItems.map((leg) => (
-                  <div
-                    key={leg.id}
-                    className={`flex items-center gap-2 rounded-2xl border px-3 py-2 transition-colors ${
-                      activeBrush?.id === leg.id
-                        ? 'border-[#D08080] bg-[#D08080]/10'
-                        : theme.pillSurface
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setActiveBrush(leg)}
-                      aria-pressed={activeBrush?.id === leg.id}
-                      className="flex-1 min-w-0 inline-flex items-center gap-2 text-left text-xs cursor-pointer"
-                    >
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: leg.color }}
-                      />
-                      <span className="truncate font-medium">{leg.label}</span>
-                      {activeBrush?.id === leg.id && (
-                        <span className="text-[10px] font-semibold text-[#D08080] shrink-0">
-                          AKTIF
-                        </span>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openLegendEditor(leg)}
-                      aria-label={`Edit template ${leg.label}`}
-                      title={`Edit nama/warna ${leg.label}`}
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#D08080] hover:bg-[#D08080]/15 transition-colors cursor-pointer"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => requestRemoveLegend(leg)}
-                      aria-label={`Hapus template ${leg.label}`}
-                      title={`Hapus ${leg.label}`}
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-rose-500 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                      className="absolute top-2 right-2 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-rose-600 hover:bg-rose-700 text-white shadow cursor-pointer transition-colors"
+                      aria-label="Hapus scan rahang"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
-                ))
+                )}
+              </div>
+            )}
+
+            {/* Custom Marker Templates */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-[var(--adm-text)]">
+                    Template Tanda Odontogram
+                  </span>
+                  <span className="font-mono-tech text-[11px] tabular-nums px-2 py-0.5 rounded-md bg-[var(--adm-recessed)] text-[var(--adm-text-subtle)]">
+                    {legendItems.length} aktif
+                  </span>
+                </div>
+                {legendItems.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={requestClearLegends}
+                    className="inline-flex h-8 items-center gap-1.5 px-2.5 rounded-lg border border-rose-500/30 text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Hapus Semua</span>
+                  </button>
+                )}
+              </div>
+
+              {legendItems.length === 0 ? (
+                <p className="text-xs py-1 text-[var(--adm-text-subtle)]">
+                  Belum ada template. Tambahkan tanda baru untuk mulai memetakan kondisi gigi.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {legendItems.map((leg) => {
+                    const isActive = activeBrush?.id === leg.id
+                    return (
+                      <div
+                        key={leg.id}
+                        className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 transition-colors ${
+                          isActive
+                            ? 'bg-[var(--adm-elevated)] border-[var(--adm-accent)] shadow-xs'
+                            : 'bg-[var(--adm-recessed)] border-[var(--adm-hairline)] hover:border-[var(--adm-border-strong)]'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setActiveBrush(leg)}
+                          aria-pressed={isActive}
+                          className="flex-1 min-w-0 inline-flex items-center gap-2 text-left text-xs cursor-pointer"
+                        >
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0 ring-2 ring-black/5 dark:ring-white/10"
+                            style={{ backgroundColor: leg.color }}
+                          />
+                          <span className="truncate font-semibold text-[var(--adm-text)]">
+                            {leg.label}
+                          </span>
+                          {isActive && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--adm-accent-soft)] text-[var(--adm-accent)] shrink-0">
+                              Aktif
+                            </span>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openLegendEditor(leg)}
+                          aria-label={`Edit template ${leg.label}`}
+                          title={`Edit nama/warna ${leg.label}`}
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--adm-text-subtle)] hover:text-[var(--adm-accent)] hover:bg-[var(--adm-accent-soft)] transition-colors cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => requestRemoveLegend(leg)}
+                          aria-label={`Hapus template ${leg.label}`}
+                          title={`Hapus ${leg.label}`}
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--adm-text-subtle)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
               )}
+
+              {/* Add Custom Marker Bar */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="adm-recessed inline-flex items-center justify-center h-10 w-10 rounded-xl overflow-hidden shrink-0">
+                  <input
+                    type="color"
+                    value={newTagColor}
+                    onChange={(e) => setNewTagColor(e.target.value)}
+                    className="h-7 w-7 border-0 bg-transparent cursor-pointer"
+                    aria-label="Warna tanda baru"
+                  />
+                </div>
+                <input
+                  type="text"
+                  value={newTagLabel}
+                  onChange={(e) => setNewTagLabel(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      handleAddCustomLegend()
+                    }
+                  }}
+                  placeholder="Nama template tanda baru..."
+                  className="adm-recessed h-10 min-w-0 flex-1 px-3.5 rounded-xl text-xs focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddCustomLegend}
+                  className="h-10 px-4 rounded-xl bg-[var(--adm-accent)] hover:bg-[var(--adm-accent-hover)] text-white dark:text-[#0E0F12] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  + Tambah Tanda
+                </button>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="color"
-                value={newTagColor}
-                onChange={(e) => setNewTagColor(e.target.value)}
-                className="h-10 w-10 shrink-0 rounded-full border-0 bg-transparent cursor-pointer"
-                aria-label="Warna tanda baru"
-              />
-              <input
-                type="text"
-                value={newTagLabel}
-                onChange={(e) => setNewTagLabel(e.target.value)}
-                placeholder="Nama template tanda baru..."
-                className={`min-h-10 min-w-0 flex-1 px-3 py-2 rounded-full border text-xs focus:outline-none focus:border-[#D08080] ${theme.inputBg}`}
-              />
-              <button
-                type="button"
-                onClick={handleAddCustomLegend}
-                className="min-h-10 px-3.5 py-2 rounded-full bg-[#D08080] text-white text-xs font-medium cursor-pointer"
-              >
-                + Tambah Tanda
-              </button>
-            </div>
-
+            {/* 4-Quadrant FDI 32-Tooth Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {quadrantCards.map((quadrant) => (
-                <div key={quadrant.key} className={`min-w-0 rounded-2xl border p-3 ${theme.inputBg}`}>
-                  <div className={`mb-2 text-[11px] font-medium ${theme.textSubtle}`}>
-                    {quadrant.title}
+                <div
+                  key={quadrant.key}
+                  className="bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] min-w-0 rounded-xl p-3 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-[var(--adm-text-muted)]">
+                      {quadrant.title}
+                    </span>
+                    <span className="font-mono-tech text-[10px] font-semibold text-[var(--adm-text-subtle)]">
+                      {quadrant.code}
+                    </span>
                   </div>
-                  <div className="grid grid-cols-4 justify-items-center gap-2">
+                  <div className="grid grid-cols-4 justify-items-center gap-1.5">
                     {teethQuadrants[quadrant.key].map((t) => {
                       const mark = toothMarks[t]
                       return (
@@ -1070,20 +1236,23 @@ export default function EmrWorkspace({
                             style={
                               mark
                                 ? {
-                                    backgroundColor: `${mark.color}28`,
+                                    backgroundColor: `${mark.color}20`,
                                     borderColor: mark.color,
                                   }
                                 : undefined
                             }
-                            className={`flex h-11 w-10 flex-col items-center justify-center rounded-xl border text-xs font-medium tabular-nums transition-colors hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] cursor-pointer sm:w-9 ${
-                              mark ? 'font-semibold' : theme.pillSurface
+                            className={`flex h-10 w-9 sm:h-11 sm:w-10 flex-col items-center justify-center rounded-xl border text-xs tabular-nums transition-[border-color,background-color,transform] duration-150 active:scale-[0.95] motion-reduce:active:scale-100 cursor-pointer ${
+                              mark
+                                ? 'font-bold text-[var(--adm-text)] shadow-xs'
+                                : 'bg-[var(--adm-elevated)] border-[var(--adm-hairline)] text-[var(--adm-text)] hover:border-[var(--adm-accent)] font-semibold'
                             }`}
                             aria-label={`Gigi ${t}${mark ? `, ${mark.label}` : ''}`}
+                            title={mark ? `Gigi ${t}: ${mark.label}` : `Gigi ${t}`}
                           >
                             <span>{t}</span>
                             {mark && (
                               <span
-                                className="mt-1 h-2 w-2 rounded-full"
+                                className="mt-0.5 h-1.5 w-1.5 rounded-full"
                                 style={{ backgroundColor: mark.color }}
                               />
                             )}
@@ -1092,7 +1261,7 @@ export default function EmrWorkspace({
                             <button
                               type="button"
                               onClick={() => requestRemoveToothNumber(quadrant.key, t)}
-                              className="absolute -right-2 -top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-rose-600 text-sm text-white shadow cursor-pointer"
+                              className="absolute -right-1.5 -top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-rose-600 hover:bg-rose-700 text-[11px] text-white shadow cursor-pointer"
                               aria-label={`Hapus gigi ${t}`}
                             >
                               ×
@@ -1106,522 +1275,444 @@ export default function EmrWorkspace({
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
-              <span className={theme.textSubtle}>
-                Total gigi dipetakan:{' '}
-                {teethQuadrants.ur.length +
-                  teethQuadrants.ul.length +
-                  teethQuadrants.lr.length +
-                  teethQuadrants.ll.length}{' '}
-                • Temuan aktif: {Object.keys(toothMarks).length} gigi
-              </span>
+            {/* Bottom Odontogram Summary Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3.5 border-t border-[var(--adm-hairline)] text-xs">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[var(--adm-text-muted)] tabular-nums">
+                <span>
+                  Total gigi dipetakan:{' '}
+                  <strong className="font-semibold text-[var(--adm-text)]">
+                    {totalTeethMapped}
+                  </strong>
+                </span>
+                <span aria-hidden="true" className="opacity-40">
+                  ·
+                </span>
+                <span>
+                  Temuan aktif:{' '}
+                  <strong
+                    className={`font-semibold ${
+                      activeFindingsCount > 0
+                        ? 'text-[var(--adm-accent)]'
+                        : 'text-[var(--adm-text)]'
+                    }`}
+                  >
+                    {activeFindingsCount} gigi
+                  </strong>
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={copyFindingsToDiagnosis}
-                className={`inline-flex min-h-10 items-center gap-1.5 font-medium hover:underline cursor-pointer ${theme.roseAccent}`}
+                className={`inline-flex h-9 items-center gap-1.5 px-3.5 rounded-xl font-semibold transition-colors cursor-pointer ${
+                  activeFindingsCount > 0
+                    ? 'bg-[var(--adm-accent-soft)] hover:bg-[var(--adm-accent)] hover:text-white dark:hover:text-[#0E0F12] text-[var(--adm-accent)]'
+                    : 'bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] text-[var(--adm-text-muted)] hover:text-[var(--adm-text)]'
+                }`}
               >
-                <Copy className="w-3.5 h-3.5" />
+                <Copy className="w-3.5 h-3.5" strokeWidth={1.85} />
                 <span>Salin Temuan ke Diagnosa</span>
               </button>
             </div>
-          </div>
-        </div>
+          </section>
 
-        {/* VISIT DETAILS */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
-          <div className={`min-w-0 rounded-3xl border p-4 sm:p-6 space-y-3 sm:space-y-4 ${theme.elevatedCard}`}>
-            <h3 className="font-semibold text-sm text-[#D08080]">Informasi Kunjungan</h3>
+          {/* RIGHT COLUMN (lg:col-span-5): Clinical Documentation Stack */}
+          <div className="lg:col-span-5 space-y-5 min-w-0">
+            {/* Card 1: Informasi Kunjungan */}
+            <section className="adm-card min-w-0 rounded-2xl p-5 space-y-3.5">
+              <div className="pb-3 border-b border-[var(--adm-hairline)]">
+                <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--adm-text-subtle)]">
+                  Detail Kunjungan
+                </span>
+                <h2 className="mt-0.5 text-base font-bold text-[var(--adm-text)]">
+                  Informasi Kunjungan
+                </h2>
+              </div>
 
-            <div>
-              <label htmlFor="emr-queue" className="block text-xs font-medium mb-1.5">
-                Referensi Antrean *
-              </label>
-              <select
-                id="emr-queue"
-                value={form.queueId || ''}
-                onChange={(e) => setForm({ ...form, queueId: Number(e.target.value) })}
-                disabled={!!editingVisitId}
-                className={`w-full px-4 py-3 rounded-2xl border text-sm focus:outline-none focus:border-[#D08080] disabled:opacity-60 disabled:cursor-not-allowed ${theme.inputBg}`}
-                required
-              >
-                <option value="">Pilih antrean pasien</option>
-                {queueOptions.map((q) => (
-                  <option key={q.id} value={q.id}>
-                    {q.label}
-                  </option>
-                ))}
-              </select>
-              {editingVisitId ? (
-                <p className={`mt-1.5 text-[11px] ${theme.textSubtle}`}>
-                  Referensi antrean dikunci saat memperbarui EMR agar riwayat tetap utuh.
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="emr-queue"
+                  className="block text-xs font-semibold text-[var(--adm-text)]"
+                >
+                  Referensi Antrean <span className="text-[var(--adm-accent)]">*</span>
+                </label>
+                <select
+                  id="emr-queue"
+                  value={form.queueId || ''}
+                  onChange={(e) => setForm({ ...form, queueId: Number(e.target.value) })}
+                  disabled={!!editingVisitId}
+                  className="adm-recessed w-full h-10 px-3.5 rounded-xl text-sm focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
+                  required
+                >
+                  <option value="">Pilih antrean pasien</option>
+                  {queueOptions.map((q) => (
+                    <option key={q.id} value={q.id}>
+                      {q.label}
+                    </option>
+                  ))}
+                </select>
+                {editingVisitId ? (
+                  <p className="text-[11px] text-[var(--adm-text-subtle)]">
+                    Referensi antrean dikunci saat memperbarui EMR agar riwayat tetap utuh.
+                  </p>
+                ) : queueOptions.length === 0 ? (
+                  <p className="text-[11px] text-[var(--adm-text-subtle)]">
+                    Pasien ini belum memiliki antrean. Daftarkan antrean terlebih dahulu pada modul
+                    Antrean.
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="emr-followup"
+                  className="block text-xs font-semibold text-[var(--adm-text)]"
+                >
+                  Jadwal Kontrol Berikutnya (tanggal &amp; jam)
+                </label>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input
+                    id="emr-followup"
+                    type="date"
+                    value={form.followUp}
+                    onChange={(e) => setForm({ ...form, followUp: e.target.value })}
+                    className="adm-recessed w-full h-10 px-3.5 rounded-xl text-sm tabular-nums focus:outline-none"
+                  />
+                  <input
+                    id="emr-followup-time"
+                    type="text"
+                    value={form.followUpTime}
+                    onChange={(e) => setForm({ ...form, followUpTime: e.target.value })}
+                    placeholder="16:00 – 16:30 WIB"
+                    className="adm-recessed w-full h-10 px-3.5 rounded-xl text-sm tabular-nums focus:outline-none"
+                  />
+                </div>
+                <p className="text-[11px] text-[var(--adm-text-subtle)]">
+                  Jadwal ini langsung tampil di tab Beranda &amp; Jadwal pada portal pasien.
                 </p>
-              ) : queueOptions.length === 0 ? (
-                <p className={`mt-1.5 text-[11px] ${theme.textSubtle}`}>
-                  Pasien ini belum memiliki antrean. Daftarkan antrean terlebih dahulu pada modul Antrian.
-                </p>
-              ) : null}
-            </div>
+              </div>
 
-            <div>
-              <label htmlFor="emr-followup" className="block text-xs font-medium mb-1.5">
-                Jadwal Kontrol Berikutnya (tanggal &amp; jam)
-              </label>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <input
-                  id="emr-followup"
-                  type="date"
-                  value={form.followUp}
-                  onChange={(e) => setForm({ ...form, followUp: e.target.value })}
-                  className={`w-full px-4 py-3 rounded-2xl border text-sm focus:outline-none focus:border-[#D08080] ${theme.inputBg}`}
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="emr-complaint"
+                  className="block text-xs font-semibold text-[var(--adm-text)]"
+                >
+                  Keluhan Utama
+                </label>
+                <textarea
+                  id="emr-complaint"
+                  rows={2}
+                  value={form.complaint}
+                  onChange={(e) => setForm({ ...form, complaint: e.target.value })}
+                  placeholder="Deskripsikan keluhan utama pasien..."
+                  className="adm-recessed w-full px-3.5 py-2.5 rounded-xl text-sm focus:outline-none"
                 />
+              </div>
+            </section>
+
+            {/* Card 2: Diagnosa, Tindakan & Dokter */}
+            <section className="adm-card min-w-0 rounded-2xl p-5 space-y-3.5">
+              <div className="pb-3 border-b border-[var(--adm-hairline)]">
+                <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--adm-text-subtle)]">
+                  Penilaian Klinis
+                </span>
+                <h2 className="mt-0.5 text-base font-bold text-[var(--adm-text)]">
+                  Diagnosa, Tindakan &amp; Dokter
+                </h2>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="emr-diagnosis"
+                  className="block text-xs font-semibold text-[var(--adm-text)]"
+                >
+                  Diagnosa <span className="text-[var(--adm-accent)]">*</span>
+                </label>
                 <input
-                  id="emr-followup-time"
+                  id="emr-diagnosis"
                   type="text"
-                  value={form.followUpTime}
-                  onChange={(e) => setForm({ ...form, followUpTime: e.target.value })}
-                  placeholder="16:00 – 16:30 WIB"
-                  className={`w-full px-4 py-3 rounded-2xl border text-sm focus:outline-none focus:border-[#D08080] ${theme.inputBg}`}
+                  required
+                  value={form.diagnosis}
+                  onChange={(e) => setForm({ ...form, diagnosis: e.target.value })}
+                  placeholder="Contoh: Pulpitis Irreversibel"
+                  className="adm-recessed w-full h-10 px-3.5 rounded-xl text-sm focus:outline-none"
                 />
               </div>
-              <p className={`mt-1.5 text-[11px] ${theme.textSubtle}`}>
-                Jadwal ini langsung terlihat di tab Beranda &amp; Jadwal pada PWA pasien.
-              </p>
-            </div>
 
-            <div>
-              <label htmlFor="emr-complaint" className="block text-xs font-medium mb-1.5">
-                Keluhan Utama
-              </label>
-              <textarea
-                id="emr-complaint"
-                rows={3}
-                value={form.complaint}
-                onChange={(e) => setForm({ ...form, complaint: e.target.value })}
-                placeholder="Deskripsikan keluhan utama pasien..."
-                className={`w-full px-4 py-3 rounded-2xl border text-sm focus:outline-none focus:border-[#D08080] ${theme.inputBg}`}
-              />
-            </div>
-          </div>
-
-          <div className={`min-w-0 rounded-3xl border p-4 sm:p-6 space-y-3 sm:space-y-4 ${theme.elevatedCard}`}>
-            <h3 className="font-semibold text-sm text-[#D08080]">Diagnosa, Tindakan &amp; Dokter</h3>
-
-            <div>
-              <label htmlFor="emr-diagnosis" className="block text-xs font-medium mb-1.5">
-                Diagnosa *
-              </label>
-              <input
-                id="emr-diagnosis"
-                type="text"
-                required
-                value={form.diagnosis}
-                onChange={(e) => setForm({ ...form, diagnosis: e.target.value })}
-                placeholder="Contoh: Pulpitis Irreversibel"
-                className={`w-full px-4 py-3 rounded-2xl border text-sm focus:outline-none focus:border-[#D08080] ${theme.inputBg}`}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="emr-procedure" className="block text-xs font-medium mb-1.5">
-                Tindakan *
-              </label>
-              <input
-                id="emr-procedure"
-                type="text"
-                required
-                value={form.procedure}
-                onChange={(e) => setForm({ ...form, procedure: e.target.value })}
-                placeholder="Contoh: Root Canal Treatment"
-                className={`w-full px-4 py-3 rounded-2xl border text-sm focus:outline-none focus:border-[#D08080] ${theme.inputBg}`}
-              />
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {PROCEDURE_CHIPS.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => setForm({ ...form, procedure: chip })}
-                    className={`min-h-9 px-3 py-1.5 rounded-full border text-xs hover:border-[#D08080] transition-colors cursor-pointer ${theme.pillSurface}`}
-                  >
-                    {chip}
-                  </button>
-                ))}
+              <div className="space-y-2">
+                <label
+                  htmlFor="emr-procedure"
+                  className="block text-xs font-semibold text-[var(--adm-text)]"
+                >
+                  Tindakan <span className="text-[var(--adm-accent)]">*</span>
+                </label>
+                <input
+                  id="emr-procedure"
+                  type="text"
+                  required
+                  value={form.procedure}
+                  onChange={(e) => setForm({ ...form, procedure: e.target.value })}
+                  placeholder="Contoh: Root Canal Treatment"
+                  className="adm-recessed w-full h-10 px-3.5 rounded-xl text-sm focus:outline-none"
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {PROCEDURE_CHIPS.map((chip) => {
+                    const selected = form.procedure.trim().toLowerCase() === chip.toLowerCase()
+                    return (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => setForm({ ...form, procedure: chip })}
+                        className={`h-8 px-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                          selected
+                            ? 'bg-[var(--adm-accent-soft)] border border-[var(--adm-accent)]/50 text-[var(--adm-accent)] font-semibold'
+                            : 'bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] text-[var(--adm-text-muted)] hover:text-[var(--adm-text)] hover:border-[var(--adm-accent)]'
+                        }`}
+                      >
+                        {chip}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
-            </div>
 
-            <div>
-              <label htmlFor="emr-doctor" className="block text-xs font-medium mb-1.5">
-                Dokter Penanggung Jawab *
-              </label>
-              <input
-                id="emr-doctor"
-                type="text"
-                value={form.doctor}
-                onChange={(e) => setForm({ ...form, doctor: e.target.value })}
-                placeholder="Nama dokter"
-                className={`w-full px-4 py-3 rounded-2xl border text-sm focus:outline-none focus:border-[#D08080] ${theme.inputBg}`}
-              />
-            </div>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="emr-doctor"
+                  className="block text-xs font-semibold text-[var(--adm-text)]"
+                >
+                  Dokter Penanggung Jawab <span className="text-[var(--adm-accent)]">*</span>
+                </label>
+                <input
+                  id="emr-doctor"
+                  type="text"
+                  value={form.doctor}
+                  onChange={(e) => setForm({ ...form, doctor: e.target.value })}
+                  placeholder="Nama dokter"
+                  className="adm-recessed w-full h-10 px-3.5 rounded-xl text-sm focus:outline-none"
+                />
+              </div>
+            </section>
+
+            {/* Card 3: Resep, Catatan & Dokumentasi Foto */}
+            <section className="adm-card min-w-0 rounded-2xl p-5 space-y-4">
+              <div className="pb-3 border-b border-[var(--adm-hairline)]">
+                <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--adm-text-subtle)]">
+                  Tindak Lanjut &amp; Media
+                </span>
+                <h2 className="mt-0.5 text-base font-bold text-[var(--adm-text)]">
+                  Resep, Catatan &amp; Dokumentasi Foto
+                </h2>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="emr-prescription"
+                  className="block text-xs font-semibold text-[var(--adm-text)]"
+                >
+                  Resep Obat
+                </label>
+                <textarea
+                  id="emr-prescription"
+                  rows={2}
+                  value={form.prescription}
+                  onChange={(e) => setForm({ ...form, prescription: e.target.value })}
+                  placeholder="Tuliskan detail resep obat..."
+                  className="adm-recessed w-full px-3.5 py-2.5 rounded-xl text-sm focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="emr-notes"
+                  className="block text-xs font-semibold text-[var(--adm-text)]"
+                >
+                  Catatan Tambahan
+                </label>
+                <textarea
+                  id="emr-notes"
+                  rows={2}
+                  value={form.notes}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                  placeholder="Catatan internal atau instruksi khusus..."
+                  className="adm-recessed w-full px-3.5 py-2.5 rounded-xl text-sm focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-2.5 pt-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[var(--adm-text)]">
+                    Dokumentasi Foto
+                  </span>
+                  {(existingPhotos.length > 0 || newPhotoPreviews.length > 0) && (
+                    <span className="font-mono-tech text-[11px] tabular-nums text-[var(--adm-text-subtle)]">
+                      {existingPhotos.length + newPhotoPreviews.length} foto
+                    </span>
+                  )}
+                </div>
+
+                <label className="adm-recessed flex min-h-20 flex-col items-center justify-center py-3.5 px-3 rounded-xl border-dashed !border-[var(--adm-accent)]/45 text-xs cursor-pointer hover:border-[var(--adm-accent)] transition-colors">
+                  <Upload className="w-4 h-4 text-[var(--adm-accent)]" strokeWidth={1.85} />
+                  <span className="mt-1 font-semibold text-[var(--adm-text)]">
+                    Unggah Foto Klinis
+                  </span>
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/png,image/jpeg"
+                    className="hidden"
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files || [])
+                      if (files.length === 0) return
+                      setNewPhotoFiles((prev) => [...prev, ...files])
+                      setNewPhotoPreviews((prev) => [
+                        ...prev,
+                        ...files.map((file) => URL.createObjectURL(file)),
+                      ])
+                    }}
+                  />
+                </label>
+
+                {(existingPhotos.length > 0 || newPhotoPreviews.length > 0) && (
+                  <div className="flex flex-wrap gap-2.5 pt-1">
+                    {existingPhotos.map((photo, idx) => (
+                      <div key={`existing-${photo.id}`} className="relative">
+                        <ClinicalPhotoThumb
+                          src={photoSrc(photo)}
+                          name={photo.fileName || `Foto ${idx + 1}`}
+                          size="md"
+                          onOpen={() => openPhotoViewer(existingPhotos, idx)}
+                          onUnavailable={() =>
+                            toast.info('Pratinjau foto tidak tersedia saat ini.')
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDangerConfirm({
+                              title: `Hapus Dokumentasi Foto #${idx + 1}?`,
+                              message:
+                                'Foto klinis ini akan dihapus dari dokumentasi kunjungan saat EMR disimpan.',
+                              confirmLabel: 'Hapus Foto',
+                              onConfirm: () => {
+                                setExistingPhotos((prev) => prev.filter((p) => p.id !== photo.id))
+                                setDeletedPhotoIds((prev) => [...prev, photo.id])
+                                setDangerConfirm(null)
+                              },
+                            })
+                          }
+                          className="absolute -top-2 -right-2 z-10 flex h-6 w-6 touch-manipulation items-center justify-center rounded-full bg-rose-600 hover:bg-rose-700 text-white shadow cursor-pointer transition-colors"
+                          aria-label="Hapus foto"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                    {newPhotoPreviews.map((src, idx) => (
+                      <div key={`new-${src}`} className="relative">
+                        <ClinicalPhotoThumb
+                          src={src}
+                          name={newPhotoFiles[idx]?.name || `Foto baru ${idx + 1}`}
+                          size="md"
+                          onOpen={() =>
+                            openSinglePhotoViewer(
+                              src,
+                              newPhotoFiles[idx]?.name || `Foto baru ${idx + 1}`
+                            )
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDangerConfirm({
+                              title: `Hapus Foto Baru #${idx + 1}?`,
+                              message:
+                                'Foto yang belum diunggah akan dihapus dari daftar unggahan.',
+                              confirmLabel: 'Hapus Foto',
+                              onConfirm: () => {
+                                setNewPhotoFiles((prev) => prev.filter((_, i) => i !== idx))
+                                setNewPhotoPreviews((prev) => prev.filter((_, i) => i !== idx))
+                                setDangerConfirm(null)
+                              },
+                            })
+                          }
+                          className="absolute -top-2 -right-2 z-10 flex h-6 w-6 touch-manipulation items-center justify-center rounded-full bg-rose-600 hover:bg-rose-700 text-white shadow cursor-pointer transition-colors"
+                          aria-label="Hapus foto baru"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {deletedPhotoIds.length > 0 && (
+                  <p className="text-[11px] text-[var(--adm-text-subtle)] tabular-nums">
+                    {deletedPhotoIds.length} foto akan dihapus saat EMR disimpan.
+                  </p>
+                )}
+              </div>
+            </section>
           </div>
         </div>
 
-        {/* PRESCRIPTION / NOTES / PHOTOS */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
-          <div className={`min-w-0 rounded-3xl border p-4 sm:p-6 space-y-3 ${theme.elevatedCard}`}>
-            <label htmlFor="emr-prescription" className="block font-semibold text-sm text-[#D08080]">
-              Resep Obat
-            </label>
-            <textarea
-              id="emr-prescription"
-              rows={3}
-              value={form.prescription}
-              onChange={(e) => setForm({ ...form, prescription: e.target.value })}
-              placeholder="Tuliskan detail resep obat..."
-              className={`w-full px-4 py-3 rounded-2xl border text-sm focus:outline-none focus:border-[#D08080] ${theme.inputBg}`}
-            />
-          </div>
-
-          <div className={`min-w-0 rounded-3xl border p-4 sm:p-6 space-y-3 ${theme.elevatedCard}`}>
-            <label htmlFor="emr-notes" className="block font-semibold text-sm text-[#D08080]">
-              Catatan Tambahan
-            </label>
-            <textarea
-              id="emr-notes"
-              rows={3}
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              placeholder="Catatan internal atau instruksi khusus..."
-              className={`w-full px-4 py-3 rounded-2xl border text-sm focus:outline-none focus:border-[#D08080] ${theme.inputBg}`}
-            />
-          </div>
-
-          <div className={`min-w-0 rounded-3xl border p-4 sm:p-6 space-y-3 ${theme.elevatedCard}`}>
-            <span className="block font-semibold text-sm text-[#D08080]">Dokumentasi Foto</span>
-            <label className="flex min-h-28 flex-col items-center justify-center py-5 px-3 rounded-2xl border border-dashed border-[#D08080]/50 text-xs cursor-pointer hover:bg-[#D08080]/5 transition-colors">
-              <Upload className="w-4 h-4 text-[#D08080]" />
-              <span className="mt-1.5 font-medium">Unggah Foto Klinis</span>
-              <input
-                type="file"
-                multiple
-                accept="image/png,image/jpeg"
-                className="hidden"
-                onChange={(e) => {
-                  const files = Array.from(e.target.files || [])
-                  if (files.length === 0) return
-                  setNewPhotoFiles((prev) => [...prev, ...files])
-                  setNewPhotoPreviews((prev) => [
-                    ...prev,
-                    ...files.map((file) => URL.createObjectURL(file)),
-                  ])
-                }}
-              />
-            </label>
-            {(existingPhotos.length > 0 || newPhotoPreviews.length > 0) && (
-              <div className="flex flex-wrap gap-2">
-                {existingPhotos.map((photo, idx) => (
-                  <div key={`existing-${photo.id}`} className="relative group">
-                    <button
-                      type="button"
-                      onClick={() => openPhotoViewer(existingPhotos, idx)}
-                      aria-label={`Perbesar ${photo.fileName || `Foto ${idx + 1}`}`}
-                      className="block h-20 w-20 overflow-hidden rounded-xl border border-[#D08080]/40 cursor-zoom-in transition hover:border-[#D08080] hover:shadow-md touch-manipulation"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={photoSrc(photo)}
-                        alt={photo.fileName || `Foto ${idx + 1}`}
-                        className="h-full w-full object-cover"
-                      />
-                      <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-white opacity-0 transition group-hover:opacity-100">
-                        <ZoomIn className="h-4 w-4" />
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setDangerConfirm({
-                          title: `Hapus Dokumentasi Foto #${idx + 1}?`,
-                          message:
-                            'Foto klinis ini akan dihapus dari dokumentasi kunjungan saat EMR disimpan.',
-                          confirmLabel: 'Hapus Foto',
-                          onConfirm: () => {
-                            setExistingPhotos((prev) => prev.filter((p) => p.id !== photo.id))
-                            setDeletedPhotoIds((prev) => [...prev, photo.id])
-                            setDangerConfirm(null)
-                          },
-                        })
-                      }
-                      className="absolute -top-2.5 -right-2.5 z-10 flex h-9 w-9 touch-manipulation items-center justify-center rounded-full bg-rose-600 text-white shadow cursor-pointer"
-                      aria-label="Hapus foto"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
-                {newPhotoPreviews.map((src, idx) => (
-                  <div key={`new-${src}`} className="relative group">
-                    <button
-                      type="button"
-                      onClick={() => openSinglePhotoViewer(src, `Foto baru ${idx + 1}`)}
-                      aria-label={`Perbesar foto baru ${idx + 1}`}
-                      className="block h-20 w-20 overflow-hidden rounded-xl border border-[#D08080]/40 cursor-zoom-in transition hover:border-[#D08080] hover:shadow-md"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={src}
-                        alt={`Foto baru ${idx + 1}`}
-                        className="h-full w-full object-cover"
-                      />
-                      <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-white opacity-0 transition group-hover:opacity-100">
-                        <ZoomIn className="h-4 w-4" />
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setDangerConfirm({
-                          title: `Hapus Foto Baru #${idx + 1}?`,
-                          message: 'Foto yang belum diunggah akan dihapus dari daftar unggahan.',
-                          confirmLabel: 'Hapus Foto',
-                          onConfirm: () => {
-                            setNewPhotoFiles((prev) => prev.filter((_, i) => i !== idx))
-                            setNewPhotoPreviews((prev) => prev.filter((_, i) => i !== idx))
-                            setDangerConfirm(null)
-                          },
-                        })
-                      }
-                      className="absolute -top-2.5 -right-2.5 z-10 flex h-9 w-9 touch-manipulation items-center justify-center rounded-full bg-rose-600 text-white shadow cursor-pointer"
-                      aria-label="Hapus foto baru"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-            {deletedPhotoIds.length > 0 && (
-              <p className={`text-[11px] ${theme.textSubtle}`}>
-                {deletedPhotoIds.length} foto akan dihapus saat EMR disimpan.
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-col items-stretch justify-between gap-3 pt-2 sm:flex-row sm:items-center sm:gap-4">
+        {/* ================================================ FOOTER ACTION BAR */}
+        <div className="adm-card rounded-2xl px-5 py-4 flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
           {savedToast ? (
-            <span className="inline-flex items-center gap-2 text-xs text-emerald-500 font-medium">
-              <CheckCircle2 className="w-4 h-4" />
+            <span className="inline-flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>{savedToast}</span>
             </span>
           ) : (
-            <span className="text-[11px] font-mono-tech uppercase tracking-[0.14em] text-[#D08080]">
-              Operator: {activeOperator}
-            </span>
+            <div className="flex items-center gap-2 text-xs text-[var(--adm-text-muted)]">
+              <Calendar className="w-3.5 h-3.5 text-[var(--adm-accent)] shrink-0" strokeWidth={1.85} />
+              <span>
+                Operator:{' '}
+                <strong className="font-semibold text-[var(--adm-text)]">{activeOperator}</strong>
+              </span>
+            </div>
           )}
 
-          <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+          <div className="flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center">
             <button
               type="button"
               onClick={() => setHistoryOpen(true)}
-              className={`min-h-11 w-full px-5 py-3 rounded-full border text-xs font-medium hover:border-[#D08080] transition-colors cursor-pointer sm:w-auto sm:px-6 sm:py-3.5 ${theme.pillSurface}`}
+              className="inline-flex h-11 w-full items-center justify-center gap-2 px-4 rounded-xl bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] hover:border-[var(--adm-accent)] text-sm font-medium text-[var(--adm-text)] transition-colors cursor-pointer sm:w-auto"
             >
-              Riwayat Kunjungan
+              <History className="w-4 h-4 text-[var(--adm-accent)]" strokeWidth={1.85} />
+              <span>Riwayat Kunjungan</span>
+              <span className="font-mono-tech text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-md bg-[var(--adm-elevated)] border border-[var(--adm-hairline)] text-[var(--adm-accent)]">
+                {visits.length}
+              </span>
             </button>
             <button
               type="submit"
               disabled={saving || loadingContext || !form.queueId}
-              className="min-h-11 w-full px-7 py-3 rounded-xl bg-[#8B4F4F] hover:bg-[#7A4343] text-white dark:bg-[#E5A6A6] dark:hover:bg-[#ECB8B8] dark:text-[#120E0F] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed sm:w-auto sm:px-8 sm:py-3.5"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 px-6 rounded-xl bg-[var(--adm-accent)] hover:bg-[var(--adm-accent-hover)] text-white dark:text-[#0E0F12] text-sm font-semibold transition-[background-color,transform,opacity] duration-150 active:scale-[0.99] motion-reduce:active:scale-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed sm:w-auto"
             >
-              {saving ? 'Menyimpan...' : editingVisitId ? 'Perbarui EMR' : 'Simpan EMR'}
+              <span>{saving ? 'Menyimpan...' : editingVisitId ? 'Perbarui EMR' : 'Simpan EMR'}</span>
             </button>
           </div>
         </div>
       </form>
 
-      {/* HISTORY MODAL */}
-      <SolidModal
-        open={historyOpen}
-        onClose={() => setHistoryOpen(false)}
-        theme={theme}
-        className="max-w-xl p-5 sm:p-8 space-y-5 sm:space-y-6"
-      >
-        <div className="sticky top-0 z-20 -mx-5 -mt-5 flex items-start justify-between gap-3 border-b border-[#D08080]/20 bg-[#FFFDFC] px-5 pb-4 pt-5 dark:bg-[#1C1417] sm:-mx-8 sm:-mt-8 sm:gap-4 sm:px-8 sm:pt-8">
-          <div className="min-w-0">
-            <span className={`inline-block px-3 py-1 rounded-full bg-[#D08080]/15 text-xs font-medium ${theme.roseAccent}`}>
-              Arsip Rekam Medis
-            </span>
-            <h3 className="mt-2 break-words text-base sm:text-2xl font-semibold tracking-tight">
-              Riwayat Kunjungan — {selectedPatient?.name}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={() => setHistoryOpen(false)}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#D08080]/15 text-[#D08080] hover:bg-[#D08080] hover:text-white transition-colors cursor-pointer"
-            aria-label="Tutup Riwayat"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="relative pl-6 pr-1 pb-2 space-y-5">
-          <div
-            aria-hidden="true"
-            className="absolute left-2 top-2 bottom-2 w-px bg-[#D08080]/35"
-          />
-
-          {visits.length === 0 ? (
-            <p className={`py-8 text-center text-xs ${theme.textMuted}`}>
-              Belum ada riwayat kunjungan untuk pasien ini.
-            </p>
-          ) : (
-            visits.map((visit) => (
-              <div
-                key={visit.id}
-                className={`relative rounded-2xl border p-4 sm:p-5 space-y-3 transition-colors hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] ${theme.elevatedCard}`}
-              >
-                <span className="absolute -left-[21px] top-6 w-2.5 h-2.5 rounded-full bg-[#8B4F4F] dark:bg-[#E5A6A6]" />
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className={`flex items-center gap-2 font-semibold text-sm ${theme.roseAccent}`}>
-                    <Calendar className="w-4 h-4" />
-                    <span className="tabular-nums">{formatDateID(visit.createdAt)}</span>
-                    {visit.queueNumber && (
-                      <span className={`text-xs font-normal tabular-nums ${theme.textSubtle}`}>
-                        {formatQueueNumber(visit.queueNumber)}
-                      </span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHistoryOpen(false)
-                      openPatient(
-                        selectedPatient as PatientItem,
-                        visit.queueId,
-                        visit
-                      )
-                    }}
-                    className="inline-flex min-h-10 items-center gap-1.5 px-4 py-2 rounded-xl bg-[#8B4F4F] hover:bg-[#7A4343] text-white dark:bg-[#E5A6A6] dark:hover:bg-[#ECB8B8] dark:text-[#120E0F] text-xs font-medium transition-colors cursor-pointer"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>Edit</span>
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                  <div className={`px-3.5 py-2.5 rounded-xl border ${theme.inputBg}`}>
-                    <span className={`block font-medium ${theme.textSubtle}`}>Diagnosa</span>
-                    <span className="mt-0.5 block font-semibold">{visit.diagnosa}</span>
-                  </div>
-                  <div className={`px-3.5 py-2.5 rounded-xl border ${theme.inputBg}`}>
-                    <span className={`block font-medium ${theme.textSubtle}`}>Tindakan</span>
-                    <span className="mt-0.5 block font-semibold">{visit.tindakan}</span>
-                  </div>
-                </div>
-
-                <div className={`flex flex-wrap items-center justify-between gap-2 text-xs ${theme.textMuted}`}>
-                  <span>
-                    Dokter: <strong className={theme.text}>{visit.dokterPenanggungJawab}</strong>
-                  </span>
-                  {visit.resepObat && (
-                    <span className="truncate max-w-xs">Resep: {visit.resepObat}</span>
-                  )}
-                </div>
-
-                {visit.photos.length > 0 && (
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {visit.photos.map((photo, photoIdx) => (
-                      <button
-                        key={`history-${photo.id}`}
-                        type="button"
-                        onClick={() => openPhotoViewer(visit.photos, photoIdx)}
-                        aria-label={`Perbesar foto ${photo.fileName || photoIdx + 1}`}
-                        className="group relative h-16 w-16 overflow-hidden rounded-xl border border-[#D08080]/40 cursor-zoom-in transition hover:border-[#D08080] hover:shadow-md touch-manipulation"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={photoSrc(photo)}
-                          alt={photo.fileName || `Foto ${photoIdx + 1}`}
-                          className="h-full w-full object-cover"
-                        />
-                        <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35 text-white opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
-                          <ZoomIn className="h-4 w-4" />
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))
-          )}
-        </div>
-      </SolidModal>
-
-      {/* LEGEND EDITOR */}
-      <SolidModal
-        open={!!editingLegend}
-        onClose={() => setEditingLegend(null)}
-        theme={theme}
-        className="max-w-sm p-5 sm:p-7 space-y-5"
-      >
-        <div>
-          <span className={`text-xs font-medium ${theme.roseLabel}`}>Edit Template Tanda</span>
-          <h3 className="mt-1 text-lg font-semibold">
-            {editingLegend?.label || 'Template'}
-          </h3>
-        </div>
-
-        <div className="space-y-2">
-          <label htmlFor="legend-label" className={`block text-xs font-medium ${theme.textSubtle}`}>
-            Nama Template
-          </label>
-          <input
-            id="legend-label"
-            type="text"
-            value={legendDraft.label}
-            onChange={(e) => setLegendDraft((prev) => ({ ...prev, label: e.target.value }))}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') saveLegendEdit()
-            }}
-            className={`w-full px-4 py-2.5 rounded-2xl border text-sm focus:outline-none focus:border-[#D08080] ${theme.inputBg}`}
-          />
-        </div>
-
-        <div className="space-y-2">
-          <label htmlFor="legend-color" className={`block text-xs font-medium ${theme.textSubtle}`}>
-            Warna Tanda
-          </label>
-          <div className="flex items-center gap-3">
-            <input
-              id="legend-color"
-              type="color"
-              value={legendDraft.color}
-              onChange={(e) => setLegendDraft((prev) => ({ ...prev, color: e.target.value }))}
-              className="w-10 h-10 rounded-xl border-0 bg-transparent cursor-pointer"
-            />
-            <span className={`font-mono-tech text-xs ${theme.textMuted}`}>
-              {legendDraft.color.toUpperCase()}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2.5 pt-1 sm:flex-row">
-          <button
-            type="button"
-            onClick={() => setEditingLegend(null)}
-            className={`min-h-11 flex-1 py-3 rounded-full border text-xs font-medium cursor-pointer ${theme.pillSurface}`}
-          >
-            Batal
-          </button>
-          <button
-            type="button"
-            onClick={saveLegendEdit}
-            className="min-h-11 flex-1 py-3 rounded-full bg-[#D08080] text-white text-xs font-medium cursor-pointer"
-          >
-            Simpan Perubahan
-          </button>
-        </div>
-      </SolidModal>
+      {/* UNIFIED EMR MODALS (RIWAYAT KUNJUNGAN & EDIT TEMPLATE) */}
+      <EmrModals
+        historyOpen={historyOpen}
+        onCloseHistory={() => setHistoryOpen(false)}
+        selectedPatient={selectedPatient}
+        visits={visits}
+        photoSrc={photoSrc}
+        onOpenPhotoViewer={openPhotoViewer}
+        onEditVisit={(visit) => {
+          setHistoryOpen(false)
+          openPatient(selectedPatient as PatientItem, visit.queueId, visit)
+        }}
+        editingLegendLabel={editingLegend?.label ?? null}
+        legendDraft={legendDraft}
+        onChangeLegendDraft={setLegendDraft}
+        onCloseLegendEditor={() => setEditingLegend(null)}
+        onSaveLegendEdit={saveLegendEdit}
+      />
 
       <DangerConfirmModal
         state={dangerConfirm}
