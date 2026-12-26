@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   FileText,
@@ -28,6 +28,7 @@ import SettingsWorkspace, { type DriveStorageState } from '@/components/admin/Se
 import { formatQueueNumber, formatRupiah } from '@/lib/ui-theme'
 import { clinicDateString } from '@/lib/clinic-date'
 import { createAdminDemoState } from '@/lib/admin-demo-data'
+import { announceClinicCall, warmClinicVoices } from '@/lib/clinic-voice'
 import {
   type AuditEntry,
   type FinanceAnalyticsPayload,
@@ -193,7 +194,10 @@ export default function AdminDashboardPage() {
   const [restoring, setRestoring] = useState(false)
 
   const [dangerConfirm, setDangerConfirm] = useState<DangerConfirmState>(null)
-  const audioRef = useRef<AudioContext | null>(null)
+
+  useEffect(() => {
+    warmClinicVoices()
+  }, [])
 
   const visibleTabs = useMemo(
     () => TABS.filter((tab) => tab.id === 'pengaturan' || !hiddenMenus.includes(tab.pref)),
@@ -432,44 +436,11 @@ export default function AdminDashboardPage() {
   }, [queues, queueSearch])
 
   const playChimeAndVoice = (queueNo: string, name: string) => {
-    try {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-      if (AudioCtx) {
-        audioRef.current = audioRef.current || new AudioCtx()
-        const ctx = audioRef.current
-        const osc = ctx.createOscillator()
-        const gain = ctx.createGain()
-        osc.type = 'sine'
-        osc.frequency.setValueAtTime(587.33, ctx.currentTime)
-        osc.frequency.setValueAtTime(880, ctx.currentTime + 0.16)
-        gain.gain.setValueAtTime(0.08, ctx.currentTime)
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55)
-        osc.connect(gain)
-        gain.connect(ctx.destination)
-        osc.start()
-        osc.stop(ctx.currentTime + 0.55)
-      }
-    } catch {
-      // Silent fallback.
-    }
-    try {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel()
-        const utter = new SpeechSynthesisUtterance(
-          `Nomor antrian ${queueNo}, atas nama ${name}, silakan menuju ruang pemeriksaan.`
-        )
-        utter.lang = 'id-ID'
-        utter.rate = 0.94
-        window.speechSynthesis.speak(utter)
-      }
-    } catch {
-      // Silent fallback.
-    }
+    announceClinicCall(queueNo, name)
   }
 
   const callQueue = async (queue: QueueItem) => {
+    const isAlreadyCalled = queue.status === 'CALLED'
     if (isDemo) {
       const nowIso = new Date().toISOString()
       setQueues((prev) => {
@@ -482,9 +453,12 @@ export default function AdminDashboardPage() {
         return next
       })
       const qNo = formatQueueNumber(queue.queueNumber)
-      toast.success(`${qNo} dipanggil (Simulasi)`)
+      toast.success(isAlreadyCalled ? `${qNo} dipanggil ulang (Simulasi)` : `${qNo} dipanggil (Simulasi)`)
       playChimeAndVoice(qNo, queue.patientName)
-      pushDemoAudit('CALL_QUEUE', `Memanggil antrean ${qNo} atas nama ${queue.patientName}.`)
+      pushDemoAudit(
+        'CALL_QUEUE',
+        `${isAlreadyCalled ? 'Memanggil ulang' : 'Memanggil'} antrean ${qNo} atas nama ${queue.patientName}.`
+      )
       return
     }
 
@@ -500,8 +474,9 @@ export default function AdminDashboardPage() {
         toast.error(data.error || 'Gagal memanggil antrean')
         return
       }
-      toast.success(`${formatQueueNumber(queue.queueNumber)} dipanggil`)
-      playChimeAndVoice(formatQueueNumber(queue.queueNumber), queue.patientName)
+      const qNo = formatQueueNumber(queue.queueNumber)
+      toast.success(data.is_recall || isAlreadyCalled ? `${qNo} dipanggil ulang` : `${qNo} dipanggil`)
+      playChimeAndVoice(qNo, queue.patientName)
       fetchQueues(true)
     } catch {
       toast.error('Gagal memanggil antrean')

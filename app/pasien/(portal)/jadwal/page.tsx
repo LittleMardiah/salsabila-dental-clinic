@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Loader2, Plus, Stethoscope } from 'lucide-react'
+import { Loader2, Plus, Stethoscope, Volume2, VolumeX } from 'lucide-react'
 import { usePatientPortal } from '@/components/patient/PatientPortalProvider'
 import FollowUpCard from '@/components/patient/FollowUpCard'
 
@@ -39,7 +39,7 @@ const AFTERCARE = [
 ]
 
 export default function PasienJadwalPage() {
-  const { overview, loading, refresh, showNotice } = usePatientPortal()
+  const { overview, loading, soundEnabled, toggleSound, refresh, showNotice } = usePatientPortal()
   const [taking, setTaking] = useState(false)
   const [error, setError] = useState('')
   const [openGuide, setOpenGuide] = useState<string>('restorasi')
@@ -119,13 +119,34 @@ export default function PasienJadwalPage() {
         </div>
 
         {queue ? (
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] px-4 py-3 text-xs text-[var(--pp-secondary)]">
-            <span>
-              Status: <strong className="font-semibold text-[var(--pp-text)]">{queue.statusLabel}</strong>
-            </span>
-            <span className="font-mono-tech text-xs tabular-nums">
-              {queue.status === 'CALLED' ? 'Silakan menuju ruang periksa' : `Posisi ${queue.position}`}
-            </span>
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] px-4 py-3 text-xs text-[var(--pp-secondary)]">
+              <span>
+                Status: <strong className="font-semibold text-[var(--pp-text)]">{queue.statusLabel}</strong>
+              </span>
+              <span className="font-mono-tech text-xs tabular-nums">
+                {queue.status === 'CALLED' ? 'Silakan menuju ruang periksa' : `Posisi ${queue.position}`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-pressed={soundEnabled}
+              className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                soundEnabled
+                  ? 'border-emerald-600/30 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300'
+                  : 'border-[var(--pp-hairline)] bg-[var(--pp-soft)] text-[var(--pp-secondary)] hover:border-[var(--pp-accent)] hover:text-[var(--pp-text)]'
+              }`}
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span>
+                {soundEnabled ? 'Suara Panggilan Aktif' : 'Aktifkan Suara Panggilan'}
+              </span>
+            </button>
           </div>
         ) : (
           <>

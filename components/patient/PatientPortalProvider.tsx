@@ -11,11 +11,20 @@ import {
 } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check } from 'lucide-react'
+import QueueCallAlertModal from '@/components/patient/QueueCallAlertModal'
+import {
+  announceClinicCall,
+  playSoftClinicChime,
+  unlockClinicAudio,
+  warmClinicVoices,
+} from '@/lib/clinic-voice'
 import type { PortalOverview } from '@/types/patient-portal'
 
 type PatientPortalContextValue = {
   overview: PortalOverview | null
   loading: boolean
+  soundEnabled: boolean
+  toggleSound: () => void
   refresh: () => Promise<void>
   showNotice: (message: string) => void
 }
@@ -30,19 +39,39 @@ export function usePatientPortal(): PatientPortalContextValue {
 
 type Notice = { id: number; message: string }
 
+type CallAlertState = {
+  open: boolean
+  queueLabel: string
+  patientName: string
+  isRecall: boolean
+}
+
 export default function PatientPortalProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const [overview, setOverview] = useState<PortalOverview | null>(null)
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState<Notice | null>(null)
+  const [soundEnabled, setSoundEnabled] = useState(false)
+  const [callAlert, setCallAlert] = useState<CallAlertState>({
+    open: false,
+    queueLabel: '',
+    patientName: '',
+    isRecall: false,
+  })
+
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastNotice = useRef<{ message: string; at: number } | null>(null)
+  const lastCallSignature = useRef<string | null>(null)
+  const lastCalledQueueId = useRef<number | null>(null)
+  const initializedRef = useRef(false)
 
   const showNotice = useCallback((message: string) => {
     const now = Date.now()
-    // Deliberately quiet: identical messages within 2s are ignored so tab
-    // switches / re-renders can never spam the floating capsule.
-    if (lastNotice.current && lastNotice.current.message === message && now - lastNotice.current.at < 2000) {
+    if (
+      lastNotice.current &&
+      lastNotice.current.message === message &&
+      now - lastNotice.current.at < 2000
+    ) {
       return
     }
     lastNotice.current = { message, at: now }
@@ -50,6 +79,23 @@ export default function PatientPortalProvider({ children }: { children: React.Re
     if (noticeTimer.current) clearTimeout(noticeTimer.current)
     noticeTimer.current = setTimeout(() => setNotice(null), 2800)
   }, [])
+
+  const toggleSound = useCallback(() => {
+    setSoundEnabled((prev) => {
+      const next = !prev
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('salsa_patient_sound', next ? '1' : '0')
+      }
+      if (next) {
+        unlockClinicAudio()
+        playSoftClinicChime()
+        showNotice('Suara panggilan otomatis aktif di HP Anda')
+      } else {
+        showNotice('Suara panggilan otomatis dimatikan')
+      }
+      return next
+    })
+  }, [showNotice])
 
   const refresh = useCallback(async () => {
     try {
@@ -69,18 +115,72 @@ export default function PatientPortalProvider({ children }: { children: React.Re
   }, [router])
 
   useEffect(() => {
+    warmClinicVoices()
+    if (typeof window !== 'undefined' && sessionStorage.getItem('salsa_patient_sound') === '1') {
+      setSoundEnabled(true)
+    }
+  }, [])
+
+  // Detect live CALLED & Recall transitions (including updated calledAt from "Panggil Ulang")
+  useEffect(() => {
+    if (!overview) return
+    const q = overview.activeQueue
+
+    if (!q || q.status !== 'CALLED') {
+      initializedRef.current = true
+      if (!q) {
+        lastCallSignature.current = null
+        lastCalledQueueId.current = null
+      }
+      return
+    }
+
+    const signature = `${q.id}:${q.calledAt || 'called'}`
+    if (lastCallSignature.current === signature) {
+      initializedRef.current = true
+      return
+    }
+
+    const isRecall = initializedRef.current && lastCalledQueueId.current === q.id
+    lastCallSignature.current = signature
+    lastCalledQueueId.current = q.id
+    initializedRef.current = true
+
+    const patientName = overview.patient?.name || ''
+    setCallAlert({
+      open: true,
+      queueLabel: q.label,
+      patientName,
+      isRecall,
+    })
+
+    // Always vibrate & attempt soft female voice announcement (works seamlessly
+    // on desktop & when patient tapped "Aktifkan Suara Panggilan" on mobile).
+    announceClinicCall(q.label, patientName, { vibrate: true })
+  }, [overview])
+
+  const hasActiveQueue = Boolean(overview?.activeQueue)
+
+  useEffect(() => {
     let active = true
     const run = () => {
-      if (active) void refresh()
+      if (active && !document.hidden) void refresh()
     }
-    run()
-    const interval = setInterval(run, 15000)
+    void refresh()
+    // Poll briskly (5s) when patient has an active queue today, calmly (15s) otherwise.
+    const intervalMs = hasActiveQueue ? 5000 : 15000
+    const interval = setInterval(run, intervalMs)
+    const onVisible = () => {
+      if (!document.hidden && active) void refresh()
+    }
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       active = false
       clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisible)
       if (noticeTimer.current) clearTimeout(noticeTimer.current)
     }
-  }, [refresh])
+  }, [refresh, hasActiveQueue])
 
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return
@@ -90,13 +190,22 @@ export default function PatientPortalProvider({ children }: { children: React.Re
   }, [])
 
   const value = useMemo(
-    () => ({ overview, loading, refresh, showNotice }),
-    [overview, loading, refresh, showNotice]
+    () => ({ overview, loading, soundEnabled, toggleSound, refresh, showNotice }),
+    [overview, loading, soundEnabled, toggleSound, refresh, showNotice]
   )
 
   return (
     <PatientPortalContext.Provider value={value}>
       {children}
+
+      <QueueCallAlertModal
+        open={callAlert.open}
+        queueLabel={callAlert.queueLabel}
+        patientName={callAlert.patientName}
+        isRecall={callAlert.isRecall}
+        onClose={() => setCallAlert((prev) => ({ ...prev, open: false }))}
+      />
+
       <div
         aria-live="polite"
         aria-atomic="true"

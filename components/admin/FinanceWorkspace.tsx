@@ -116,6 +116,44 @@ function formatCompactRupiah(amount: number): string {
   return formatRupiah(amount)
 }
 
+function niceChartCeiling(maxValue: number): number {
+  if (maxValue <= 0) return 1_000_000
+  const padded = maxValue * 1.15
+  const magnitude = Math.pow(10, Math.floor(Math.log10(padded)))
+  const normalized = padded / magnitude
+  const step = normalized <= 1.5 ? 1.5 : normalized <= 2 ? 2 : normalized <= 3 ? 3 : normalized <= 5 ? 5 : normalized <= 8 ? 8 : 10
+  return Math.ceil(step * magnitude)
+}
+
+/** Build a calm, monotone cubic Bezier SVG path through data coordinates (no overshoots). */
+function buildSmoothSplinePath(coords: { x: number; y: number }[]): string {
+  if (coords.length === 0) return ''
+  if (coords.length === 1) return `M ${coords[0].x} ${coords[0].y}`
+
+  let d = `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`
+  for (let i = 0; i < coords.length - 1; i += 1) {
+    const p0 = coords[i === 0 ? i : i - 1]
+    const p1 = coords[i]
+    const p2 = coords[i + 1]
+    const p3 = coords[i + 2 < coords.length ? i + 2 : i + 1]
+
+    const tension = 0.2
+    const cp1x = p1.x + (p2.x - p0.x) * tension
+    const cp1y = p1.y + (p2.y - p0.y) * tension
+    const cp2x = p2.x - (p3.x - p1.x) * tension
+    const cp2y = p2.y - (p3.y - p1.y) * tension
+
+    // Clamp control points vertically so the curve stays strictly within [min, max] bounds of segment.
+    const minY = Math.min(p1.y, p2.y)
+    const maxY = Math.max(p1.y, p2.y)
+    const safeCp1y = Math.min(maxY, Math.max(minY, cp1y))
+    const safeCp2y = Math.min(maxY, Math.max(minY, cp2y))
+
+    d += ` C ${cp1x.toFixed(1)} ${safeCp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${safeCp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`
+  }
+  return d
+}
+
 function digitsOnly(value: string) {
   return value.replace(/\D/g, '')
 }
@@ -176,9 +214,44 @@ export default function FinanceWorkspace({
     const hasPendingInvoices = pendingTrx.length > 0
 
     const points = activeSummary?.points || []
-    const maxRevenue = Math.max(...points.map((p) => p.revenue), 1)
-    const activePoint =
-      points.find((p) => p.key === selectedPointKey) || points[points.length - 1] || null
+    const rawMax = Math.max(...points.map((p) => p.revenue), 0)
+    const chartMax = niceChartCeiling(rawMax)
+    const activeIndex = Math.max(
+      0,
+      points.findIndex((p) => p.key === selectedPointKey)
+    )
+    const activePoint = points[activeIndex] || points[points.length - 1] || null
+
+    // Smooth SVG Area Chart geometry
+    const svgW = 680
+    const svgH = 208
+    const padLeft = 12
+    const padRight = 14
+    const padTop = 18
+    const padBottom = 16
+    const plotW = svgW - padLeft - padRight
+    const plotH = svgH - padTop - padBottom
+
+    const coords = points.map((pt, idx) => {
+      const x =
+        points.length <= 1
+          ? padLeft + plotW / 2
+          : padLeft + (idx / (points.length - 1)) * plotW
+      const ratio = chartMax > 0 ? Math.min(1, Math.max(0, pt.revenue / chartMax)) : 0
+      const y = padTop + plotH - ratio * plotH
+      return { x, y, pt }
+    })
+
+    const linePath = buildSmoothSplinePath(coords)
+    const areaPath =
+      coords.length > 0
+        ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${coords[0].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`
+        : ''
+    const activeCoord = coords[activeIndex] || coords[coords.length - 1] || null
+    const yTicks = [1, 0.66, 0.33, 0].map((frac) => ({
+      value: Math.round(chartMax * frac),
+      y: padTop + plotH - frac * plotH,
+    }))
 
     const totalSplit = (activeSummary?.cashTotal || 0) + (activeSummary?.transferTotal || 0)
     const cashSharePct =
@@ -450,14 +523,14 @@ export default function FinanceWorkspace({
             </div>
           </div>
 
-          {/* Minimalist Interactive Bar Chart */}
+          {/* Calm Smooth Area / Spline Chart */}
           {analyticsLoading && points.length === 0 ? (
-            <div className="h-44 rounded-xl bg-[var(--adm-recessed)]/60 flex items-center justify-center text-xs text-[var(--adm-text-muted)]">
+            <div className="h-52 rounded-xl bg-[var(--adm-recessed)]/50 flex items-center justify-center text-xs text-[var(--adm-text-muted)]">
               Memuat grafik perkembangan...
             </div>
           ) : (
-            <div className="space-y-4">
-              {/* Active Bar Detail Readout */}
+            <div className="space-y-3.5">
+              {/* Single Calm Inline Readout for Active Point */}
               {activePoint && (
                 <div className="adm-recessed rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2 min-w-0">
@@ -466,11 +539,11 @@ export default function FinanceWorkspace({
                       {activePoint.sublabel}
                     </span>
                     <span className="text-[var(--adm-text-subtle)] tabular-nums">
-                      ({activePoint.count} transaksi)
+                      · {activePoint.count} transaksi lunas
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 tabular-nums">
-                    <span className="font-semibold text-[var(--adm-text)]">
+                    <span className="font-semibold text-sm text-[var(--adm-text)]">
                       {formatRupiah(activePoint.revenue)}
                     </span>
                     <span className="hidden sm:inline text-[var(--adm-text-subtle)]">
@@ -481,60 +554,160 @@ export default function FinanceWorkspace({
                 </div>
               )}
 
-              {/* Bars Grid */}
-              <div
-                className="grid gap-2 sm:gap-3 pt-2"
-                style={{ gridTemplateColumns: `repeat(${Math.max(points.length, 1)}, minmax(0, 1fr))` }}
-              >
-                {points.map((point) => {
-                  const ratio = point.revenue > 0 ? point.revenue / maxRevenue : 0
-                  const heightPct = point.revenue > 0 ? Math.max(12, Math.round(ratio * 100)) : 4
-                  const isSelected = activePoint?.key === point.key
+              {/* Smooth Area Chart Canvas */}
+              <div className="flex items-stretch gap-2.5 sm:gap-3 pt-1">
+                {/* Quiet Left Y-Axis Scale */}
+                <div
+                  aria-hidden="true"
+                  className="hidden sm:flex flex-col justify-between py-3 text-right shrink-0 w-16 font-mono-tech text-[10px] tabular-nums text-[var(--adm-text-subtle)] select-none"
+                >
+                  {yTicks.map((tick) => (
+                    <span key={tick.y} className="leading-none">
+                      {formatCompactRupiah(tick.value)}
+                    </span>
+                  ))}
+                </div>
 
-                  return (
-                    <button
-                      key={point.key}
-                      type="button"
-                      onClick={() => setSelectedPointKey(point.key)}
-                      onMouseEnter={() => setSelectedPointKey(point.key)}
-                      aria-label={`${point.sublabel}: ${formatRupiah(point.revenue)}`}
-                      className="group flex flex-col items-center gap-2 focus:outline-none cursor-pointer min-w-0"
+                {/* Responsive Spline SVG + X-Axis Labels */}
+                <div className="flex-1 min-w-0 space-y-2">
+                  <div className="relative w-full h-44 sm:h-52">
+                    <svg
+                      viewBox={`0 0 ${svgW} ${svgH}`}
+                      preserveAspectRatio="none"
+                      className="w-full h-full overflow-visible"
+                      role="img"
+                      aria-label="Grafik perkembangan pendapatan klinik"
                     >
-                      <span
-                        className={`text-[10px] sm:text-[11px] font-mono-tech tabular-nums truncate max-w-full transition-colors ${
-                          isSelected
-                            ? 'font-semibold text-[var(--adm-text)]'
-                            : 'text-[var(--adm-text-subtle)] group-hover:text-[var(--adm-text)]'
-                        }`}
-                      >
-                        {formatCompactRupiah(point.revenue)}
-                      </span>
+                      <defs>
+                        <linearGradient id="salsa-rev-area" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="var(--adm-accent)" stopOpacity="0.22" />
+                          <stop offset="78%" stopColor="var(--adm-accent)" stopOpacity="0.04" />
+                          <stop offset="100%" stopColor="var(--adm-accent)" stopOpacity="0" />
+                        </linearGradient>
+                      </defs>
 
-                      <div className="w-full h-32 sm:h-36 rounded-xl bg-[var(--adm-recessed)]/75 border border-[var(--adm-hairline)]/80 p-1 flex items-end">
-                        <div
-                          className={`w-full rounded-lg transition-[height,background-color] duration-300 motion-reduce:transition-none ${
-                            point.revenue === 0
-                              ? 'bg-[var(--adm-hairline)]'
-                              : isSelected
-                                ? 'bg-[var(--adm-accent)]'
-                                : 'bg-[var(--adm-accent)]/35 group-hover:bg-[var(--adm-accent)]/65'
-                          }`}
-                          style={{ height: `${heightPct}%` }}
+                      {/* Soft Horizontal Hairline Grid */}
+                      {yTicks.map((tick, idx) => (
+                        <line
+                          key={tick.y}
+                          x1={padLeft}
+                          x2={svgW - padRight}
+                          y1={tick.y}
+                          y2={tick.y}
+                          stroke="var(--adm-hairline)"
+                          strokeWidth="1"
+                          strokeDasharray={idx === yTicks.length - 1 ? undefined : '3 5'}
                         />
-                      </div>
+                      ))}
 
-                      <span
-                        className={`text-[11px] truncate max-w-full ${
-                          isSelected
-                            ? 'font-semibold text-[var(--adm-accent)]'
-                            : 'font-medium text-[var(--adm-text-muted)]'
-                        }`}
-                      >
-                        {point.label}
-                      </span>
-                    </button>
-                  )
-                })}
+                      {/* Smooth Area Fill */}
+                      {areaPath && (
+                        <path
+                          d={areaPath}
+                          fill="url(#salsa-rev-area)"
+                          className="transition-[d] duration-300 motion-reduce:transition-none"
+                        />
+                      )}
+
+                      {/* Smooth Curve Stroke */}
+                      {linePath && (
+                        <path
+                          d={linePath}
+                          fill="none"
+                          stroke="var(--adm-accent)"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      )}
+
+                      {/* Active Point Vertical Hairline Guide */}
+                      {activeCoord && (
+                        <line
+                          x1={activeCoord.x}
+                          x2={activeCoord.x}
+                          y1={padTop}
+                          y2={padTop + plotH}
+                          stroke="var(--adm-accent)"
+                          strokeOpacity="0.32"
+                          strokeWidth="1"
+                          strokeDasharray="3 4"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      )}
+
+                      {/* Wide Invisible Hover/Tap Columns for Effortless Scrubbing */}
+                      {coords.map(({ x, pt }, idx) => {
+                        const prevX = idx > 0 ? coords[idx - 1].x : padLeft
+                        const nextX = idx < coords.length - 1 ? coords[idx + 1].x : svgW - padRight
+                        const left = idx === 0 ? 0 : (prevX + x) / 2
+                        const right = idx === coords.length - 1 ? svgW : (x + nextX) / 2
+                        return (
+                          <rect
+                            key={`hit-${pt.key}`}
+                            x={left}
+                            y={0}
+                            width={Math.max(12, right - left)}
+                            height={svgH}
+                            fill="transparent"
+                            className="cursor-pointer"
+                            onMouseEnter={() => setSelectedPointKey(pt.key)}
+                            onClick={() => setSelectedPointKey(pt.key)}
+                          />
+                        )
+                      })}
+                    </svg>
+
+                    {/* Crisp Aspect-Safe Circular Dots Overlay */}
+                    <div className="pointer-events-none absolute inset-0">
+                      {coords.map(({ x, y, pt }) => {
+                        const isSelected = activePoint?.key === pt.key
+                        const leftPct = (x / svgW) * 100
+                        const topPct = (y / svgH) * 100
+                        return (
+                          <span
+                            key={`dot-${pt.key}`}
+                            style={{ left: `${leftPct}%`, top: `${topPct}%` }}
+                            className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-200 motion-reduce:transition-none ${
+                              isSelected
+                                ? 'h-3 w-3 bg-[var(--adm-elevated)] ring-[2.5px] ring-[var(--adm-accent)] shadow-[0_0_0_5px_rgba(184,107,119,0.16)]'
+                                : 'h-1.5 w-1.5 bg-[var(--adm-accent)]/55'
+                            }`}
+                          />
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Clean X-Axis Interactive Period Labels */}
+                  <div
+                    className="grid gap-1"
+                    style={{
+                      gridTemplateColumns: `repeat(${Math.max(points.length, 1)}, minmax(0, 1fr))`,
+                    }}
+                  >
+                    {points.map((point) => {
+                      const isSelected = activePoint?.key === point.key
+                      return (
+                        <button
+                          key={`lbl-${point.key}`}
+                          type="button"
+                          onClick={() => setSelectedPointKey(point.key)}
+                          onMouseEnter={() => setSelectedPointKey(point.key)}
+                          aria-label={`${point.sublabel}: ${formatRupiah(point.revenue)}`}
+                          className={`py-1 rounded-lg text-[11px] truncate text-center transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'font-semibold text-[var(--adm-accent)] bg-[var(--adm-accent-soft)]/70'
+                              : 'font-medium text-[var(--adm-text-muted)] hover:text-[var(--adm-text)]'
+                          }`}
+                        >
+                          {point.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
               </div>
 
               {/* Payment Method Split Strip */}

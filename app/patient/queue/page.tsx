@@ -1,15 +1,20 @@
 'use client'
 
-import { type CSSProperties, useCallback, useEffect, useState } from 'react'
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, RefreshCw, Volume2 } from 'lucide-react'
-import { toast } from 'sonner'
 import {
   useDarkMode,
   SanctuaryBrand,
   ThemeToggle,
 } from '@/components/ui/sanctuary'
+import QueueCallAlertModal from '@/components/patient/QueueCallAlertModal'
+import {
+  announceClinicCall,
+  unlockClinicAudio,
+  warmClinicVoices,
+} from '@/lib/clinic-voice'
 
 type Neighbour = {
   number: string
@@ -25,6 +30,7 @@ type BoardData = {
     status: string
     patientName: string
     code?: string | null
+    calledAt?: string | null
   }
   prevQueue: Neighbour | null
   nextQueue: Neighbour | null
@@ -69,7 +75,15 @@ export default function PatientQueuePage() {
   const [lastSynced, setLastSynced] = useState<string | null>(null)
   const [boardData, setBoardData] = useState<BoardData | null>(null)
   const [voiceActive, setVoiceActive] = useState(false)
+  const [audioUnlocked, setAudioUnlocked] = useState(false)
+  const [callAlert, setCallAlert] = useState<{ open: boolean; isRecall: boolean }>({
+    open: false,
+    isRecall: false,
+  })
   const [error, setError] = useState('')
+  const lastCallSigRef = useRef<string | null>(null)
+  const seenQueueIdRef = useRef<number | null>(null)
+  const hydratedRef = useRef(false)
 
   const fetchBoard = useCallback(
     async (isManual = false) => {
@@ -111,6 +125,7 @@ export default function PatientQueuePage() {
   }, [fetchBoard])
 
   useEffect(() => {
+    warmClinicVoices()
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {
         // Push notifications are optional; audio calling still works.
@@ -118,45 +133,34 @@ export default function PatientQueuePage() {
     }
   }, [])
 
+  // Auto-open call pop-up & trigger soft female voice whenever CALLED or recalled (calledAt updated)
+  useEffect(() => {
+    if (!boardData) return
+    const { queueId, myQueue } = boardData
+    if (myQueue.status !== 'SEDANG DILAYANI') {
+      hydratedRef.current = true
+      return
+    }
+    const sig = `${queueId}:${myQueue.calledAt || 'called'}`
+    if (lastCallSigRef.current === sig) {
+      hydratedRef.current = true
+      return
+    }
+    const isRecall = hydratedRef.current && seenQueueIdRef.current === queueId
+    lastCallSigRef.current = sig
+    seenQueueIdRef.current = queueId
+    hydratedRef.current = true
+
+    setCallAlert({ open: true, isRecall })
+    announceClinicCall(myQueue.number, myQueue.patientName, { vibrate: true })
+  }, [boardData])
+
   const playChimeAndVoice = (patient: BoardData['myQueue']) => {
+    unlockClinicAudio()
+    setAudioUnlocked(true)
     setVoiceActive(true)
-    setTimeout(() => setVoiceActive(false), 2400)
-
-    try {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-      if (AudioCtx) {
-        const ctx = new AudioCtx()
-        const osc = ctx.createOscillator()
-        const gain = ctx.createGain()
-        osc.type = 'sine'
-        osc.frequency.setValueAtTime(587.33, ctx.currentTime)
-        osc.frequency.setValueAtTime(880, ctx.currentTime + 0.16)
-        gain.gain.setValueAtTime(0.1, ctx.currentTime)
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55)
-        osc.connect(gain)
-        gain.connect(ctx.destination)
-        osc.start()
-        osc.stop(ctx.currentTime + 0.55)
-      }
-    } catch {
-      // Audio is best-effort; never block the queue board.
-    }
-
-    try {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel()
-        const utter = new SpeechSynthesisUtterance(
-          `Nomor antrean ${patient.number}, atas nama ${patient.patientName}, silakan menuju ruang pemeriksaan.`,
-        )
-        utter.lang = 'id-ID'
-        utter.rate = 0.94
-        window.speechSynthesis.speak(utter)
-      }
-    } catch {
-      toast.info('Suara panggilan tidak didukung di perangkat ini.')
-    }
+    setTimeout(() => setVoiceActive(false), 2600)
+    announceClinicCall(patient.number, patient.patientName, { vibrate: false })
   }
 
   if (loading) {
@@ -380,7 +384,13 @@ export default function PatientQueuePage() {
                 }`}
               >
                 <Volume2 className="w-4 h-4 shrink-0" strokeWidth={1.6} />
-                <span>{voiceActive ? 'Memutar Suara Panggilan...' : 'Uji Suara Panggilan'}</span>
+                <span>
+                  {voiceActive
+                    ? 'Memutar Suara Panggilan...'
+                    : audioUnlocked
+                      ? 'Suara Panggilan Aktif · Uji Ulang'
+                      : 'Aktifkan & Uji Suara Panggilan'}
+                </span>
               </button>
 
               <button
@@ -551,6 +561,14 @@ export default function PatientQueuePage() {
           </div>
         </section>
       </main>
+
+      <QueueCallAlertModal
+        open={callAlert.open}
+        queueLabel={myQueue.number}
+        patientName={myQueue.patientName}
+        isRecall={callAlert.isRecall}
+        onClose={() => setCallAlert((prev) => ({ ...prev, open: false }))}
+      />
     </div>
   )
 }

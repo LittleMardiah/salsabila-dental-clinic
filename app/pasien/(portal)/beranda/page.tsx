@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, CalendarDays, FileText, Smartphone, X } from 'lucide-react'
+import { ArrowRight, CalendarDays, FileText, Smartphone, Volume2, VolumeX, X } from 'lucide-react'
 import { usePatientPortal } from '@/components/patient/PatientPortalProvider'
 import FollowUpCard from '@/components/patient/FollowUpCard'
 import AllergyAlertBanner from '@/components/patient/AllergyBadge'
@@ -18,7 +18,7 @@ function Skeleton({ className }: { className: string }) {
 }
 
 export default function PasienBerandaPage() {
-  const { overview, loading, showNotice } = usePatientPortal()
+  const { overview, loading, soundEnabled, toggleSound, showNotice } = usePatientPortal()
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null)
   const [standalone, setStandalone] = useState(true)
   const [installDismissed, setInstallDismissed] = useState(false)
@@ -162,11 +162,32 @@ export default function PasienBerandaPage() {
           </div>
 
           {queue ? (
-            <p className="text-xs sm:text-sm leading-relaxed tabular-nums text-pretty text-[var(--pp-secondary)]">
-              {queue.status === 'CALLED'
-                ? 'Giliran Anda saat ini. Silakan menuju ruang pemeriksaan.'
-                : `Anda berada di posisi ke-${queue.position} dari ${queue.waitingCount} antrean yang menunggu.`}
-            </p>
+            <div className="space-y-3">
+              <p className="text-xs sm:text-sm leading-relaxed tabular-nums text-pretty text-[var(--pp-secondary)]">
+                {queue.status === 'CALLED'
+                  ? 'Giliran Anda saat ini. Silakan menuju ruang pemeriksaan.'
+                  : `Anda berada di posisi ke-${queue.position} dari ${queue.waitingCount} antrean yang menunggu.`}
+              </p>
+              <button
+                type="button"
+                onClick={toggleSound}
+                aria-pressed={soundEnabled}
+                className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                  soundEnabled
+                    ? 'border-emerald-600/30 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300'
+                    : 'border-[var(--pp-hairline)] bg-[var(--pp-soft)] text-[var(--pp-secondary)] hover:border-[var(--pp-accent)] hover:text-[var(--pp-text)]'
+                }`}
+              >
+                {soundEnabled ? (
+                  <Volume2 className="h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5 shrink-0" />
+                )}
+                <span>
+                  {soundEnabled ? 'Suara Panggilan Aktif' : 'Aktifkan Suara Panggilan'}
+                </span>
+              </button>
+            </div>
           ) : null}
 
           <div className="flex items-center justify-between border-t border-[var(--pp-hairline)] pt-3.5">

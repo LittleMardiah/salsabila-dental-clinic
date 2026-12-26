@@ -21,6 +21,7 @@ export type PortalQueue = {
   position: number
   waitingCount: number
   servingLabel: string | null
+  calledAt: string | null
   date: string
 }
 
@@ -58,6 +59,7 @@ export async function getActiveQueue(patientId: number): Promise<PortalQueue | n
     position: queue.status === 'CALLED' ? 0 : before + 1,
     waitingCount,
     servingLabel: serving ? queueLabel(serving.queueNumber) : null,
+    calledAt: queue.calledAt ? queue.calledAt.toISOString() : null,
     date: queue.date.toISOString(),
   }
 }

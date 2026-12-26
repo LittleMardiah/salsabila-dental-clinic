@@ -59,15 +59,18 @@ export async function POST(request: Request) {
       patient: { name: string }
       webPushSubscription: { id: number } | null
     } | null = null
+    let isRecall = false
+    const calledAtNow = new Date()
 
     for (let attempt = 0; attempt < MAX_CLAIM_RETRIES; attempt += 1) {
       const candidate = await prisma.queue.findFirst({
         where: requestedQueueId
-          ? { date: today, status: 'WAITING', id: requestedQueueId }
+          ? { date: today, id: requestedQueueId, status: { in: ['WAITING', 'CALLED'] } }
           : { date: today, status: 'WAITING' },
         orderBy: { queueNumber: 'asc' },
         select: {
           id: true,
+          status: true,
           queueNumber: true,
           patient: { select: { name: true } },
           webPushSubscription: { select: { id: true } },
@@ -75,17 +78,38 @@ export async function POST(request: Request) {
       })
 
       if (!candidate) {
+        if (requestedQueueId) {
+          return NextResponse.json(
+            { success: false, error: 'Antrean tidak tersedia atau sudah selesai.' },
+            { status: 400, headers: NO_STORE_HEADERS }
+          )
+        }
         return NextResponse.json(
-          { success: false, error: 'No waiting queue available' },
+          { success: false, error: 'Tidak ada antrean menunggu saat ini.' },
           { status: 400, headers: NO_STORE_HEADERS }
         )
       }
 
+      if (candidate.status === 'CALLED' && requestedQueueId) {
+        // Explicit recall: refresh calledAt so patient PWA / board detects the recall
+        // and triggers pop-up + voice announcement again.
+        const recalled = await prisma.queue.updateMany({
+          where: { id: candidate.id, status: 'CALLED' },
+          data: { calledAt: calledAtNow },
+        })
+        if (recalled.count === 1) {
+          claimedQueue = candidate
+          isRecall = true
+          break
+        }
+        continue
+      }
+
       // Atomic conditional transition: WAITING -> CALLED prevents duplicate
-      // calls, duplicate WebPush notifications, and duplicate audit logs.
+      // simultaneous first-time calls from two operators.
       const claimed = await prisma.queue.updateMany({
         where: { id: candidate.id, status: 'WAITING' },
-        data: { status: 'CALLED', calledAt: new Date() },
+        data: { status: 'CALLED', calledAt: calledAtNow },
       })
 
       if (claimed.count === 1) {
@@ -94,10 +118,7 @@ export async function POST(request: Request) {
       }
 
       if (requestedQueueId) {
-        return NextResponse.json(
-          { success: false, error: 'Antrean sudah dipanggil oleh operator lain' },
-          { status: 409, headers: NO_STORE_HEADERS }
-        )
+        continue
       }
     }
 
@@ -129,17 +150,23 @@ export async function POST(request: Request) {
       'CALL_QUEUE',
       'queue',
       claimedQueue.id.toString(),
-      { queueNumber: claimedQueue.queueNumber, patientName: claimedQueue.patient.name },
+      {
+        queueNumber: claimedQueue.queueNumber,
+        patientName: claimedQueue.patient.name,
+        isRecall,
+      },
       getClientIp(request)
     )
 
     return NextResponse.json(
       {
         success: true,
+        is_recall: isRecall,
         called_queue: {
           id: claimedQueue.id,
           queueNumber: claimedQueue.queueNumber,
           patientName: claimedQueue.patient.name,
+          calledAt: calledAtNow.toISOString(),
         },
         notification_sent: notificationSent,
       },

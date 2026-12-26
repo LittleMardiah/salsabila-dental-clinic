@@ -18,6 +18,7 @@ export type PortalQueue = {
   position: number
   waitingCount: number
   servingLabel: string | null
+  calledAt?: string | null
   date: string
 }
 

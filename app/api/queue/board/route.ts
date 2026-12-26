@@ -104,6 +104,7 @@ export async function GET(request: Request) {
       status: statusLabel(myQueue.status),
       patientName: myQueue.patient.name,
       code: myQueue.patientCode,
+      calledAt: myQueue.calledAt ? myQueue.calledAt.toISOString() : null,
     },
     prevQueue: prevQueue
       ? {
