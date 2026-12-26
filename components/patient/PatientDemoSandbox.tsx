@@ -122,6 +122,18 @@ export default function PatientDemoSandbox() {
     }
   }, [])
 
+  const switchDemoTab = (tab: DemoTab) => {
+    setActiveTab(tab)
+    fetch('/api/clinic/status', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && data.demoPortalEnabled === false) {
+          setDemoEnabled(false)
+        }
+      })
+      .catch(() => undefined)
+  }
+
   const showNotice = (msg: string) => {
     setNotice(msg)
     window.setTimeout(() => setNotice((curr) => (curr === msg ? '' : curr)), 2800)
@@ -312,24 +324,28 @@ export default function PatientDemoSandbox() {
 
   return (
     <div className="patient-portal relative min-h-[100dvh] w-full overflow-x-clip">
-      {/* Calm Demo Preview Banner (Zero DB Writes) */}
-      <div className="sticky top-0 z-50 border-b border-[var(--pp-hairline)] bg-[var(--pp-accent-soft)] backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 md:px-8 text-xs">
+      {/* Calm Demo Preview Banner (Single-Row Clean on Mobile, Full Copy on Desktop) */}
+      <div className="sticky top-0 z-50 border-b border-[var(--pp-hairline)] bg-[var(--pp-elevated)]/95 backdrop-blur-md">
+        <div className="mx-auto flex h-10 max-w-[1280px] items-center justify-between gap-2 px-4 sm:px-6 md:px-8 text-xs">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--pp-elevated)] border border-[var(--pp-hairline)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--pp-accent)] shrink-0">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--pp-accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--pp-accent)] shrink-0">
               <Eye className="h-3 w-3" strokeWidth={2} />
-              <span>Mode Pratinjau</span>
+              <span>Pratinjau</span>
             </span>
-            <span className="truncate text-[11px] sm:text-xs text-[var(--pp-secondary)]">
+            <span className="text-[11px] font-medium text-[var(--pp-secondary)] sm:hidden whitespace-nowrap">
+              Data contoh
+            </span>
+            <span className="hidden sm:inline truncate text-xs text-[var(--pp-secondary)]">
               Data contoh interaktif · tidak memengaruhi data asli klinik
             </span>
           </div>
           <div className="flex items-center gap-3 shrink-0">
             <Link
               href="/pasien/masuk"
-              className="font-semibold text-[var(--pp-accent)] hover:underline whitespace-nowrap"
+              className="inline-flex items-center gap-1 font-semibold text-[var(--pp-accent)] hover:underline whitespace-nowrap text-[11px] sm:text-xs"
             >
-              Masuk Akun Asli
+              <span>Masuk Akun Asli</span>
+              <ArrowRight className="h-3 w-3 sm:hidden" />
             </Link>
             <Link
               href="/"
@@ -342,7 +358,7 @@ export default function PatientDemoSandbox() {
       </div>
 
       {/* Mobile Header */}
-      <header className="pp-glass sticky top-[37px] z-30 border-b border-[var(--pp-hairline)] md:hidden">
+      <header className="pp-glass sticky top-10 z-30 border-b border-[var(--pp-hairline)] md:hidden">
         <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-2.5 min-w-0">
           <PatientBrand />
           <div className="flex shrink-0 items-center gap-2">
@@ -374,7 +390,7 @@ export default function PatientDemoSandbox() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setActiveTab(item.id)}
+                    onClick={() => switchDemoTab(item.id)}
                     aria-current={active ? 'page' : undefined}
                     className={`group relative flex min-h-11 w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm transition-[background-color,color,border-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] motion-reduce:active:scale-100 cursor-pointer ${
                       active
@@ -495,7 +511,7 @@ export default function PatientDemoSandbox() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => setActiveTab('jadwal')}
+                        onClick={() => switchDemoTab('jadwal')}
                         className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-[var(--pp-accent)] hover:underline cursor-pointer"
                       >
                         <span>Lihat Antrean</span>
@@ -530,7 +546,7 @@ export default function PatientDemoSandbox() {
                       </h2>
                       <button
                         type="button"
-                        onClick={() => setActiveTab('rekam-medis')}
+                        onClick={() => switchDemoTab('rekam-medis')}
                         className="text-xs font-semibold text-[var(--pp-accent)] hover:underline cursor-pointer"
                       >
                         Rekam Medis
@@ -573,7 +589,7 @@ export default function PatientDemoSandbox() {
                     <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-1">
                       <button
                         type="button"
-                        onClick={() => setActiveTab('rekam-medis')}
+                        onClick={() => switchDemoTab('rekam-medis')}
                         className="pp-card flex min-h-12 items-center gap-2 rounded-2xl px-4 py-3 text-xs font-semibold text-[var(--pp-text)] transition-[border-color,transform] duration-200 active:scale-[0.97] hover:border-[var(--pp-accent)] lg:justify-between cursor-pointer"
                       >
                         <span className="flex items-center gap-2">
@@ -587,7 +603,7 @@ export default function PatientDemoSandbox() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setActiveTab('jadwal')}
+                        onClick={() => switchDemoTab('jadwal')}
                         className="pp-card flex min-h-12 items-center gap-2 rounded-2xl px-4 py-3 text-xs font-semibold text-[var(--pp-text)] transition-[border-color,transform] duration-200 active:scale-[0.97] hover:border-[var(--pp-accent)] lg:justify-between cursor-pointer"
                       >
                         <span className="flex items-center gap-2">
@@ -855,8 +871,6 @@ export default function PatientDemoSandbox() {
                         </button>
                       </div>
                     </div>
-
-                    <AllergyAlertBanner allergies={patient.allergies} showEmpty compact />
                   </section>
 
                   <section className="pp-card space-y-4 rounded-[26px] p-5 md:p-6 xl:col-start-2 xl:row-span-4 xl:row-start-1">

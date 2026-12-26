@@ -44,19 +44,21 @@ export default function AllergyAlertBanner({
   return (
     <div
       role="status"
-      className={`flex items-start gap-2.5 rounded-2xl border border-amber-500/35 bg-amber-500/10 text-amber-950 dark:border-amber-400/30 dark:bg-amber-400/12 dark:text-amber-100 ${
+      className={`flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50/90 text-amber-950 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-50 ${
         compact ? 'px-3.5 py-2.5' : 'px-4 py-3'
       }`}
     >
       <AlertTriangle
         className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300"
-        strokeWidth={1.9}
+        strokeWidth={2}
       />
       <div className="min-w-0 space-y-0.5">
         <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-amber-800 dark:text-amber-300">
           Alergi Obat Tercatat
         </p>
-        <p className="text-xs font-medium leading-relaxed break-words">{text}</p>
+        <p className="text-xs font-semibold leading-relaxed break-words text-amber-950 dark:text-amber-50">
+          {text}
+        </p>
       </div>
     </div>
   )

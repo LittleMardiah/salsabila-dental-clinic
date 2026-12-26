@@ -13,7 +13,6 @@ import {
 } from 'lucide-react'
 import { PatientThemeButton } from '@/components/patient/PatientBrand'
 import { usePatientPortal } from '@/components/patient/PatientPortalProvider'
-import AllergyAlertBanner from '@/components/patient/AllergyBadge'
 import { formatDateID } from '@/lib/ui-theme'
 import type { PortalProfileResponse } from '@/types/patient-portal'
 
@@ -224,8 +223,6 @@ export default function PasienProfilPage() {
             seluruh riwayat perawatan Anda.
           </p>
         </div>
-
-        <AllergyAlertBanner allergies={patient?.allergies} showEmpty compact />
       </section>
 
       <section className="pp-card space-y-4 rounded-[26px] p-5 md:p-6 xl:col-start-2 xl:row-span-5 xl:row-start-1">
