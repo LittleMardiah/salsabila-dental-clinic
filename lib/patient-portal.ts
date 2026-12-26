@@ -111,9 +111,30 @@ export async function getLastVisitSummary(patientId: number) {
   const visit = await prisma.medicalVisit.findFirst({
     where: { patientId },
     orderBy: { createdAt: 'desc' },
-    include: { queue: { select: { queueNumber: true, date: true } } },
+    include: {
+      queue: {
+        select: {
+          queueNumber: true,
+          date: true,
+          transactions: {
+            select: { amount: true, status: true, paymentMethod: true, confirmedAt: true },
+          },
+        },
+      },
+    },
   })
   if (!visit) return null
+  const trx = visit.queue?.transactions
+  const billing =
+    trx && typeof trx.amount === 'number' && trx.amount > 0
+      ? {
+          amount: trx.amount,
+          status: (trx.status === 'CONFIRMED' ? 'CONFIRMED' : 'PENDING') as 'PENDING' | 'CONFIRMED',
+          paymentMethod: trx.paymentMethod ?? null,
+          confirmedAt: trx.confirmedAt ? trx.confirmedAt.toISOString() : null,
+        }
+      : null
+
   return {
     id: visit.id,
     date: visit.queue?.date ? visit.queue.date.toISOString() : visit.createdAt.toISOString(),
@@ -121,6 +142,7 @@ export async function getLastVisitSummary(patientId: number) {
     diagnosa: visit.diagnosa,
     tindakan: visit.tindakan,
     dokter: visit.dokterPenanggungJawab,
+    billing,
   }
 }
 
@@ -131,6 +153,13 @@ const DEMO_PHOTO_PATH = /^\/demo\/[A-Za-z0-9][A-Za-z0-9._-]*$/
 function portalPhotoUrl(photo: { id: number; fileId: string | null; fileUrl: string }): string {
   if (!photo.fileId && DEMO_PHOTO_PATH.test(photo.fileUrl)) return photo.fileUrl
   return `/api/portal/photos/${photo.id}`
+}
+
+export type PortalVisitBilling = {
+  amount: number
+  status: 'PENDING' | 'CONFIRMED'
+  paymentMethod: 'CASH' | 'TRANSFER' | null
+  confirmedAt: string | null
 }
 
 export type PortalVisit = {
@@ -148,6 +177,7 @@ export type PortalVisit = {
   followUpDate: string | null
   followUpTime: string | null
   createdAt: string
+  billing: PortalVisitBilling | null
   photos: { id: number; name: string; uploadedAt: string; url: string }[]
 }
 
@@ -156,34 +186,56 @@ export async function getPatientVisits(patientId: number): Promise<PortalVisit[]
     where: { patientId },
     include: {
       photos: { orderBy: { uploadedAt: 'asc' } },
-      queue: { select: { queueNumber: true, date: true } },
+      queue: {
+        select: {
+          queueNumber: true,
+          date: true,
+          transactions: {
+            select: { amount: true, status: true, paymentMethod: true, confirmedAt: true },
+          },
+        },
+      },
     },
     orderBy: { createdAt: 'desc' },
   })
 
-  return visits.map((visit) => ({
-    id: visit.id,
-    queueId: visit.queueId,
-    queueLabel: visit.queue?.queueNumber ? queueLabel(visit.queue.queueNumber) : null,
-    queueDate: visit.queue?.date ? visit.queue.date.toISOString() : null,
-    keluhanUtama: visit.keluhanUtama,
-    diagnosa: visit.diagnosa,
-    tindakan: visit.tindakan,
-    resepObat: visit.resepObat,
-    catatanTambahan: stripOdontogram(visit.catatanTambahan),
-    odontogram: parseOdontogram(visit.catatanTambahan),
-    dokterPenanggungJawab: visit.dokterPenanggungJawab,
-    followUpDate: visit.followUpDate ? visit.followUpDate.toISOString() : null,
-    followUpTime: visit.followUpTime,
-    createdAt: visit.createdAt.toISOString(),
-    photos: visit.photos.map((photo) => ({
-      id: photo.id,
-      name: photo.fileName,
-      uploadedAt: photo.uploadedAt.toISOString(),
-      // Demo/seed photos live in /public; clinical uploads stream from Drive.
-      url: portalPhotoUrl(photo),
-    })),
-  }))
+  return visits.map((visit) => {
+    const trx = visit.queue?.transactions
+    const billing: PortalVisitBilling | null =
+      trx && typeof trx.amount === 'number' && trx.amount > 0
+        ? {
+            amount: trx.amount,
+            status: trx.status === 'CONFIRMED' ? 'CONFIRMED' : 'PENDING',
+            paymentMethod: trx.paymentMethod ?? null,
+            confirmedAt: trx.confirmedAt ? trx.confirmedAt.toISOString() : null,
+          }
+        : null
+
+    return {
+      id: visit.id,
+      queueId: visit.queueId,
+      queueLabel: visit.queue?.queueNumber ? queueLabel(visit.queue.queueNumber) : null,
+      queueDate: visit.queue?.date ? visit.queue.date.toISOString() : null,
+      keluhanUtama: visit.keluhanUtama,
+      diagnosa: visit.diagnosa,
+      tindakan: visit.tindakan,
+      resepObat: visit.resepObat,
+      catatanTambahan: stripOdontogram(visit.catatanTambahan),
+      odontogram: parseOdontogram(visit.catatanTambahan),
+      dokterPenanggungJawab: visit.dokterPenanggungJawab,
+      followUpDate: visit.followUpDate ? visit.followUpDate.toISOString() : null,
+      followUpTime: visit.followUpTime,
+      createdAt: visit.createdAt.toISOString(),
+      billing,
+      photos: visit.photos.map((photo) => ({
+        id: photo.id,
+        name: photo.fileName,
+        uploadedAt: photo.uploadedAt.toISOString(),
+        // Demo/seed photos live in /public; clinical uploads stream from Drive.
+        url: portalPhotoUrl(photo),
+      })),
+    }
+  })
 }
 
 export function phoneVariants(input: string): string[] {

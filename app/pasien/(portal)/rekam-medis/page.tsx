@@ -6,9 +6,11 @@ import { useRouter } from 'next/navigation'
 import { FileText, Loader2, RefreshCw } from 'lucide-react'
 import PhotoLightbox, { type LightboxPhoto } from '@/components/admin/PhotoLightbox'
 import { useDarkMode } from '@/components/ui/sanctuary'
+import { usePatientPortal } from '@/components/patient/PatientPortalProvider'
 import FollowUpCard from '@/components/patient/FollowUpCard'
 import ToothChart from '@/components/patient/ToothChart'
-import { formatDateID, stripOdontogram } from '@/lib/ui-theme'
+import AllergyAlertBanner from '@/components/patient/AllergyBadge'
+import VisitRecordCard from '@/components/patient/VisitRecordCard'
 import type { PortalEmrResponse, PortalVisit } from '@/types/patient-portal'
 
 type LightboxState = { photos: LightboxPhoto[]; index: number }
@@ -16,6 +18,7 @@ type LightboxState = { photos: LightboxPhoto[]; index: number }
 export default function PasienRekamMedisPage() {
   const router = useRouter()
   const { theme } = useDarkMode()
+  const { overview } = usePatientPortal()
   const [data, setData] = useState<PortalEmrResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -128,6 +131,8 @@ export default function PasienRekamMedisPage() {
         </p>
       </div>
 
+      <AllergyAlertBanner allergies={overview?.patient?.allergies} compact />
+
       <div className="grid gap-5 xl:grid-cols-[minmax(0,400px)_minmax(0,1fr)] xl:items-start xl:gap-6">
         <div className="space-y-5 xl:sticky xl:top-8">
           <ToothChart visits={visits} />
@@ -146,102 +151,9 @@ export default function PasienRekamMedisPage() {
         </h2>
 
         <div className="space-y-3">
-          {visits.map((visit) => {
-            const cleanNotes = stripOdontogram(visit.catatanTambahan)
-            const toothFindings = Object.entries(visit.odontogram?.marks || {})
-
-            return (
-            <article key={visit.id} className="pp-card space-y-3.5 rounded-[26px] p-5">
-              <div>
-                <span className="font-mono-tech text-xs tabular-nums text-[var(--pp-accent)]">
-                  {formatDateID(visit.queueDate || visit.createdAt)}
-                  {visit.queueLabel ? ` • ${visit.queueLabel}` : ''}
-                </span>
-                <h3 className="mt-0.5 text-sm font-semibold text-[var(--pp-text)]">{visit.diagnosa}</h3>
-                <p className="text-xs text-[var(--pp-secondary)]">
-                  {visit.dokterPenanggungJawab} • Tindakan: {visit.tindakan}
-                </p>
-              </div>
-
-              {visit.keluhanUtama ? (
-                <div className="rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] px-3 py-2 text-xs leading-relaxed text-[var(--pp-secondary)]">
-                  <span className="font-semibold text-[var(--pp-text)]">Keluhan:</span> {visit.keluhanUtama}
-                </div>
-              ) : null}
-
-              {toothFindings.length > 0 ? (
-                <div className="space-y-1.5">
-                  <p className="text-[11px] font-medium text-[var(--pp-muted)]">
-                    Catatan Kondisi Gigi
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {toothFindings.map(([toothNo, mark]) => (
-                      <span
-                        key={toothNo}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--pp-hairline)] bg-[var(--pp-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--pp-text)]"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="h-2 w-2 shrink-0 rounded-full"
-                          style={{ backgroundColor: mark.color || 'var(--pp-accent)' }}
-                        />
-                        <span className="font-mono-tech font-semibold tabular-nums">
-                          Gigi {toothNo}
-                        </span>
-                        <span className="text-[var(--pp-secondary)]">· {mark.label}</span>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
-              {cleanNotes ? (
-                <p className="text-xs leading-relaxed text-[var(--pp-secondary)]">{cleanNotes}</p>
-              ) : null}
-
-              <div className="rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] px-3 py-2 text-xs leading-relaxed text-[var(--pp-secondary)]">
-                <span className="font-semibold text-[var(--pp-text)]">Resep / Catatan:</span>{' '}
-                {visit.resepObat || 'Tidak ada resep obat pada kunjungan ini.'}
-              </div>
-
-              {visit.followUpDate ? (
-                <p className="font-mono-tech text-xs tabular-nums text-[var(--pp-accent)]">
-                  Kontrol: {formatDateID(visit.followUpDate)}
-                  {visit.followUpTime ? ` • ${visit.followUpTime}` : ''}
-                </p>
-              ) : null}
-
-              {visit.photos.length > 0 ? (
-                <div className="space-y-2 pt-1">
-                  <p className="text-xs font-medium text-[var(--pp-muted)]">
-                    Dokumentasi Foto &amp; Rontgen (Ketuk untuk perbesar)
-                  </p>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {visit.photos.map((photo, index) => (
-                      <button
-                        key={photo.id}
-                        type="button"
-                        onClick={() => openPhotos(visit, index)}
-                        className="group relative h-24 overflow-hidden rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] text-left outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10 transition-transform duration-150 active:scale-[0.96] motion-reduce:active:scale-100"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={photo.url}
-                          alt={photo.name}
-                          loading="lazy"
-                          className="h-full w-full object-cover"
-                        />
-                        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 to-transparent p-2 text-xs font-medium leading-tight text-white">
-                          {photo.name}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-            </article>
-            )
-          })}
+          {visits.map((visit) => (
+            <VisitRecordCard key={visit.id} visit={visit} onOpenPhoto={openPhotos} />
+          ))}
         </div>
       </section>
       </div>

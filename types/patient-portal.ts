@@ -33,6 +33,13 @@ export type PortalNextControl = {
   doctor: string | null
 }
 
+export type PortalVisitBilling = {
+  amount: number
+  status: 'PENDING' | 'CONFIRMED'
+  paymentMethod: 'CASH' | 'TRANSFER' | null
+  confirmedAt: string | null
+}
+
 export type PortalLastVisit = {
   id: number
   date: string
@@ -40,6 +47,7 @@ export type PortalLastVisit = {
   diagnosa: string
   tindakan: string
   dokter: string
+  billing?: PortalVisitBilling | null
 }
 
 export type PortalOverview = {
@@ -87,6 +95,7 @@ export type PortalVisit = {
   followUpDate: string | null
   followUpTime: string | null
   createdAt: string
+  billing: PortalVisitBilling | null
   photos: PortalPhoto[]
 }
 

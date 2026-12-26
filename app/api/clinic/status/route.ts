@@ -6,52 +6,69 @@ import { readClinicStatus, writeClinicStatus } from '@/lib/clinic-status'
 import { verifyAdminToken } from '@/lib/middleware/auth'
 import { addAuditLog } from '@/lib/services/audit.service'
 
-const statusSchema = z.object({
-  isOpen: z.boolean(),
-})
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 
-/** Public read: the landing page polls this via /api/queue/public. */
+const statusSchema = z
+  .object({
+    isOpen: z.boolean().optional(),
+    demoPortalEnabled: z.boolean().optional(),
+  })
+  .refine(
+    (data) => typeof data.isOpen === 'boolean' || typeof data.demoPortalEnabled === 'boolean',
+    { message: 'Status yang diperbarui tidak boleh kosong' }
+  )
+
+/** Public read: used by the landing page, patient portal, and demo preview gate. */
 export async function GET() {
   const status = await readClinicStatus()
-  return NextResponse.json({ success: true, ...status })
+  return NextResponse.json({ success: true, ...status }, { headers: NO_STORE_HEADERS })
 }
 
-/** Admin-only write: persists the real Buka / Tutup state. */
+/** Admin-only write: persists clinic Buka / Tutup and Demo Portal On / Off state. */
 export async function POST(request: Request) {
   const auth = await verifyAdminToken(request)
   if (!auth.valid) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status })
+    return NextResponse.json({ error: auth.error }, { status: auth.status, headers: NO_STORE_HEADERS })
   }
 
   let body
   try {
     body = await request.json()
   } catch {
-    return NextResponse.json({ success: false, error: 'JSON tidak valid' }, { status: 400 })
+    return NextResponse.json(
+      { success: false, error: 'JSON tidak valid' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
   }
 
   const parsed = statusSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json(
       { success: false, error: 'Status klinik tidak valid' },
-      { status: 400 }
+      { status: 400, headers: NO_STORE_HEADERS }
     )
   }
 
   try {
-    const status = await writeClinicStatus(parsed.data.isOpen, auth.username || 'unknown')
+    const status = await writeClinicStatus(parsed.data, auth.username || 'unknown')
     await addAuditLog(
       auth.username || 'unknown',
-      'UPDATE_CLINIC_STATUS',
+      typeof parsed.data.demoPortalEnabled === 'boolean' && typeof parsed.data.isOpen !== 'boolean'
+        ? 'UPDATE_DEMO_PORTAL_STATUS'
+        : 'UPDATE_CLINIC_STATUS',
       'ClinicStatus',
       '1',
-      { isOpen: parsed.data.isOpen }
+      parsed.data
     )
-    return NextResponse.json({
-      success: true,
-      isOpen: status.isOpen,
-      updatedAt: status.updatedAt.toISOString(),
-    })
+    return NextResponse.json(
+      {
+        success: true,
+        isOpen: status.isOpen,
+        demoPortalEnabled: status.demoPortalEnabled,
+        updatedAt: status.updatedAt.toISOString(),
+      },
+      { headers: NO_STORE_HEADERS }
+    )
   } catch (error) {
     console.error(
       '[POST /api/clinic/status] gagal menyimpan status:',
@@ -62,7 +79,7 @@ export async function POST(request: Request) {
         success: false,
         error: 'Gagal menyimpan status klinik. Pastikan migrasi ClinicStatus sudah diterapkan.',
       },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     )
   }
 }

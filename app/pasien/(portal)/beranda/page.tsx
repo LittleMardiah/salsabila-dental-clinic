@@ -1,17 +1,59 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, CalendarDays, FileText } from 'lucide-react'
+import { ArrowRight, CalendarDays, FileText, Smartphone, X } from 'lucide-react'
 import { usePatientPortal } from '@/components/patient/PatientPortalProvider'
 import FollowUpCard from '@/components/patient/FollowUpCard'
-import { formatDateID } from '@/lib/ui-theme'
+import AllergyAlertBanner from '@/components/patient/AllergyBadge'
+import { formatDateID, formatRupiah } from '@/lib/ui-theme'
+
+type BeforeInstallPromptEvent = Event & {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
 
 function Skeleton({ className }: { className: string }) {
   return <div className={`animate-pulse rounded-2xl bg-[var(--pp-soft)] ${className}`} />
 }
 
 export default function PasienBerandaPage() {
-  const { overview, loading } = usePatientPortal()
+  const { overview, loading, showNotice } = usePatientPortal()
+  const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null)
+  const [standalone, setStandalone] = useState(true)
+  const [installDismissed, setInstallDismissed] = useState(false)
+
+  useEffect(() => {
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
+    setStandalone(isStandalone)
+    if (sessionStorage.getItem('salsa_pwa_banner_dismissed') === '1') {
+      setInstallDismissed(true)
+    }
+    const handler = (event: Event) => {
+      event.preventDefault()
+      setInstallEvent(event as BeforeInstallPromptEvent)
+    }
+    window.addEventListener('beforeinstallprompt', handler)
+    return () => window.removeEventListener('beforeinstallprompt', handler)
+  }, [])
+
+  const triggerInstall = async () => {
+    if (!installEvent) return
+    await installEvent.prompt()
+    const choice = await installEvent.userChoice
+    setInstallEvent(null)
+    if (choice.outcome === 'accepted') {
+      setStandalone(true)
+      showNotice('Aplikasi siap di layar utama HP Anda')
+    }
+  }
+
+  const dismissInstall = () => {
+    setInstallDismissed(true)
+    sessionStorage.setItem('salsa_pwa_banner_dismissed', '1')
+  }
 
   if (loading && !overview) {
     return (
@@ -48,6 +90,52 @@ export default function PasienBerandaPage() {
           <p className="mt-0.5 font-editorial text-3xl font-normal leading-none tabular-nums text-[var(--pp-text)]">{overview?.totalVisits ?? 0}</p>
         </div>
       </div>
+
+      <AllergyAlertBanner allergies={patient?.allergies} compact />
+
+      {!standalone && !installDismissed ? (
+        <div className="pp-card flex items-center justify-between gap-3 rounded-2xl px-4 py-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--pp-accent-soft)] text-[var(--pp-accent)]">
+              <Smartphone className="h-4 w-4" strokeWidth={1.8} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[var(--pp-text)]">
+                Pasang di Layar Utama HP
+              </p>
+              <p className="text-[11px] leading-snug text-[var(--pp-secondary)]">
+                Buka antrean &amp; rekam medis lebih cepat seperti aplikasi.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {installEvent ? (
+              <button
+                type="button"
+                onClick={triggerInstall}
+                className="pp-accent-btn inline-flex min-h-9 items-center rounded-full px-3.5 text-xs font-semibold cursor-pointer"
+              >
+                Pasang
+              </button>
+            ) : (
+              <Link
+                href="/pasien/profil"
+                className="pp-accent-btn inline-flex min-h-9 items-center rounded-full px-3.5 text-xs font-semibold"
+              >
+                Cara Pasang
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={dismissInstall}
+              aria-label="Sembunyikan banner pasang aplikasi"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--pp-muted)] hover:bg-[var(--pp-soft)] hover:text-[var(--pp-text)] cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <div className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr] lg:items-start">
         <section className="pp-card space-y-5 rounded-[28px] p-5 sm:p-6">
@@ -118,6 +206,17 @@ export default function PasienBerandaPage() {
               <p className="line-clamp-2 text-xs leading-relaxed text-[var(--pp-secondary)]">
                 {latest.tindakan} · {latest.dokter}
               </p>
+              {latest.billing && latest.billing.amount > 0 ? (
+                <div className="flex items-center justify-between border-t border-[var(--pp-hairline)] pt-2 text-xs">
+                  <span className="text-[var(--pp-muted)]">Biaya perawatan</span>
+                  <span className="font-mono-tech font-semibold tabular-nums text-[var(--pp-text)]">
+                    {formatRupiah(latest.billing.amount)}{' '}
+                    <span className="font-sans text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                      {latest.billing.status === 'CONFIRMED' ? '· Lunas' : '· Menunggu'}
+                    </span>
+                  </span>
+                </div>
+              ) : null}
             </Link>
           ) : (
             <div className="pp-card space-y-2 rounded-2xl p-4 text-xs leading-relaxed text-[var(--pp-secondary)] md:p-5">

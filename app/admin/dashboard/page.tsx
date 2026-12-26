@@ -150,6 +150,8 @@ export default function AdminDashboardPage() {
   const [storageError, setStorageError] = useState(false)
   const [storageLoading, setStorageLoading] = useState(false)
   const [gdriveConnected, setGdriveConnected] = useState(false)
+  const [demoPortalEnabled, setDemoPortalEnabled] = useState(true)
+  const [savingDemoToggle, setSavingDemoToggle] = useState(false)
   const [zipBusy, setZipBusy] = useState(false)
   const [cloudBackupBusy, setCloudBackupBusy] = useState(false)
   const [restoreOpen, setRestoreOpen] = useState(false)
@@ -234,6 +236,9 @@ export default function AdminDashboardPage() {
         if (statusRes.ok) {
           const data = await statusRes.json().catch(() => ({}))
           setClinicOpen(data.isOpen !== false)
+          if (typeof data.demoPortalEnabled === 'boolean') {
+            setDemoPortalEnabled(data.demoPortalEnabled)
+          }
         }
       } catch {
         // Individual panels surface their own errors.
@@ -789,6 +794,34 @@ export default function AdminDashboardPage() {
     }
   }
 
+  const toggleDemoPortal = async (next: boolean) => {
+    setSavingDemoToggle(true)
+    try {
+      const res = await fetch('/api/clinic/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ demoPortalEnabled: next }),
+      })
+      if (res.status === 401) return handleUnauthorized()
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(data.error || 'Gagal memperbarui status pratinjau demo')
+        return
+      }
+      setDemoPortalEnabled(Boolean(data.demoPortalEnabled))
+      setAuditNonce((v) => v + 1)
+      toast.success(
+        data.demoPortalEnabled
+          ? 'Pratinjau Demo PWA diaktifkan'
+          : 'Pratinjau Demo PWA disembunyikan'
+      )
+    } catch {
+      toast.error('Gagal memperbarui status pratinjau demo')
+    } finally {
+      setSavingDemoToggle(false)
+    }
+  }
+
   const uploadCloudBackup = async () => {
     setCloudBackupBusy(true)
     try {
@@ -1000,6 +1033,9 @@ export default function AdminDashboardPage() {
               onConnectDrive={() => {
                 window.location.href = '/api/backup/google-auth'
               }}
+              demoPortalEnabled={demoPortalEnabled}
+              savingDemoToggle={savingDemoToggle}
+              onToggleDemoPortal={toggleDemoPortal}
               restoreOpen={restoreOpen}
               restoreCode={restoreCode}
               restoreFile={restoreFile}

@@ -29,6 +29,7 @@ import {
 
 type PublicStatus = {
   isOpen: boolean
+  demoPortalEnabled: boolean
   servingNumber: string | null
   waitingCount: number
   totalToday: number
@@ -224,6 +225,7 @@ export default function Home() {
   const [waOpen, setWaOpen] = useState(false)
   const [status, setStatus] = useState<PublicStatus>({
     isOpen: true,
+    demoPortalEnabled: false,
     servingNumber: null,
     waitingCount: 0,
     totalToday: 0,
@@ -279,6 +281,7 @@ export default function Home() {
         if (active && data.success) {
           setStatus({
             isOpen: data.isOpen !== false,
+            demoPortalEnabled: data.demoPortalEnabled === true,
             servingNumber: data.servingNumber,
             waitingCount: data.waitingCount || 0,
             totalToday: data.totalToday || 0,
@@ -1825,6 +1828,17 @@ export default function Home() {
                   >
                     <WaveText text={copy.footer.accessPortal} switchKey={langEpoch} />
                   </Link>
+                  {status.demoPortalEnabled ? (
+                    <Link
+                      href="/pasien/demo"
+                      className={`landing-wave-trigger w-fit py-1 ${theme.textMuted} hover:text-[#8B4F4F] dark:hover:text-[#E5A6A6]`}
+                    >
+                      <WaveText
+                        text={lang === 'en' ? 'Portal Preview (Demo)' : 'Pratinjau Portal (Demo)'}
+                        switchKey={langEpoch}
+                      />
+                    </Link>
+                  ) : null}
                   <Link
                     href="/admin/login"
                     className={`landing-wave-trigger w-fit py-1 ${theme.textMuted} hover:text-[#8B4F4F] dark:hover:text-[#E5A6A6]`}

@@ -30,6 +30,7 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       isOpen: clinicStatus.isOpen,
+      demoPortalEnabled: clinicStatus.demoPortalEnabled,
       statusUpdatedAt: clinicStatus.updatedAt,
       servingNumber: serving ? `A-${serving.queueNumber.toString().padStart(2, '0')}` : null,
       waitingCount,

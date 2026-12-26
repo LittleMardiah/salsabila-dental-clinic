@@ -3,18 +3,8 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Eye, EyeOff, Loader2, LogIn } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, Loader2, LogIn } from 'lucide-react'
 import PatientAuthShell from '@/components/patient/PatientAuthShell'
-
-type DemoPersona = 'history' | 'new'
-
-type DemoAccountInfo = {
-  persona: DemoPersona
-  name: string
-  email: string
-  note: string
-  password: string
-}
 
 export default function PasienMasukPage() {
   const router = useRouter()
@@ -23,28 +13,19 @@ export default function PasienMasukPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [demoLoading, setDemoLoading] = useState<DemoPersona | null>(null)
-  const [demoEnabled, setDemoEnabled] = useState(false)
-  const [demoAccounts, setDemoAccounts] = useState<DemoAccountInfo[]>([])
+  const [demoPreviewEnabled, setDemoPreviewEnabled] = useState(false)
 
   useEffect(() => {
     let active = true
-    fetch('/api/portal/auth/demo', { cache: 'no-store' })
+    fetch('/api/clinic/status', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!active || !data) return
-        if (data.enabled && Array.isArray(data.accounts) && data.accounts.length > 0) {
-          setDemoEnabled(true)
-          setDemoAccounts(data.accounts)
-        } else {
-          setDemoEnabled(false)
-          setDemoAccounts([])
-        }
+        setDemoPreviewEnabled(data.demoPortalEnabled === true)
       })
       .catch(() => {
         if (!active) return
-        setDemoEnabled(false)
-        setDemoAccounts([])
+        setDemoPreviewEnabled(false)
       })
     return () => {
       active = false
@@ -74,52 +55,6 @@ export default function PasienMasukPage() {
     }
   }
 
-  const enterDemo = async (persona: DemoPersona) => {
-    setError('')
-    setDemoLoading(persona)
-    const demoAccount = demoAccounts.find((item) => item.persona === persona)
-    try {
-      const res = await fetch('/api/portal/auth/demo', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ persona }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (res.status === 403) {
-        setDemoEnabled(false)
-        setDemoAccounts([])
-        setError(data.error || 'Akun demo dinonaktifkan pada lingkungan ini.')
-        return
-      }
-      if (!res.ok) {
-        if (demoAccount) {
-          setIdentifier(demoAccount.email)
-          setPassword(demoAccount.password)
-          setError(
-            `${data.error || 'Akun demo belum siap.'} Kredensial ${demoAccount.name} sudah diisi — tekan “Masuk ke Portal”.`
-          )
-        } else {
-          setError(data.error || 'Akun demo belum siap.')
-        }
-        return
-      }
-      router.replace('/pasien/beranda')
-    } catch {
-      if (demoAccount) {
-        setIdentifier(demoAccount.email)
-        setPassword(demoAccount.password)
-        setError('Koneksi terputus saat menyiapkan akun demo. Kredensial demo sudah diisi — tekan “Masuk ke Portal”.')
-      } else {
-        setError('Koneksi terputus saat menyiapkan akun demo.')
-      }
-    } finally {
-      setDemoLoading(null)
-    }
-  }
-
-  const historyDemo = demoAccounts.find((item) => item.persona === 'history')
-  const newDemo = demoAccounts.find((item) => item.persona === 'new')
-
   return (
     <PatientAuthShell
       eyebrow="Akses Pasien"
@@ -136,50 +71,6 @@ export default function PasienMasukPage() {
         </p>
       }
     >
-      {demoEnabled && (historyDemo || newDemo) ? (
-        <div className="mb-5 space-y-2.5 rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] p-3.5 sm:p-4">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[var(--pp-muted)]">
-              Isi cepat akun demo
-            </p>
-            <span className="text-xs text-[var(--pp-muted)]">Langsung masuk</span>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {historyDemo ? (
-              <button
-                type="button"
-                onClick={() => enterDemo('history')}
-                disabled={demoLoading !== null}
-                aria-busy={demoLoading === 'history'}
-                className="rounded-xl bg-[var(--pp-accent-soft)] p-2.5 text-left transition-opacity disabled:opacity-60"
-              >
-                <p className="text-xs font-semibold text-[var(--pp-accent)]">
-                  {demoLoading === 'history' ? 'Menyiapkan...' : historyDemo.name}
-                </p>
-                <p className="text-xs text-[var(--pp-secondary)]">Rekam Medis &amp; Jadwal</p>
-              </button>
-            ) : null}
-            {newDemo ? (
-              <button
-                type="button"
-                onClick={() => enterDemo('new')}
-                disabled={demoLoading !== null}
-                aria-busy={demoLoading === 'new'}
-                className="rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] p-2.5 text-left transition-opacity disabled:opacity-60"
-              >
-                <p className="text-xs font-semibold text-[var(--pp-text)]">
-                  {demoLoading === 'new' ? 'Menyiapkan...' : newDemo.name}
-                </p>
-                <p className="text-xs text-[var(--pp-secondary)]">Pasien Baru</p>
-              </button>
-            ) : null}
-          </div>
-          <p className="text-xs leading-relaxed text-[var(--pp-muted)]">
-            Sandi demo: <span className="font-mono-tech">{(historyDemo || newDemo)?.password}</span> · akun uji coba, data contoh
-          </p>
-        </div>
-      ) : null}
-
       <form onSubmit={submit} className="space-y-4">
         <div className="space-y-1.5">
           <label htmlFor="patient-identifier" className="text-xs font-medium text-[var(--pp-secondary)]">
@@ -250,13 +141,31 @@ export default function PasienMasukPage() {
 
         <button
           type="submit"
-          disabled={loading || demoLoading !== null}
+          disabled={loading}
           className="pp-accent-btn inline-flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
           {loading ? 'Memeriksa akun...' : 'Masuk ke Portal'}
         </button>
       </form>
+
+      {demoPreviewEnabled ? (
+        <div className="mt-5 rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] p-3.5 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-[var(--pp-text)]">Ingin lihat tampilan portal?</p>
+            <p className="text-[11px] text-[var(--pp-secondary)]">
+              Coba pratinjau interaktif dengan data contoh tanpa login.
+            </p>
+          </div>
+          <Link
+            href="/pasien/demo"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] px-3.5 text-xs font-semibold text-[var(--pp-accent)] hover:border-[var(--pp-accent)] transition-colors whitespace-nowrap"
+          >
+            <span>Pratinjau</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      ) : null}
 
       <p className="mt-5 text-center text-xs leading-relaxed text-[var(--pp-muted)]">
         Data medis Anda dilindungi dan hanya dapat diakses menggunakan akun pasien ini.

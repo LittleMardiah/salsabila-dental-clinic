@@ -52,6 +52,9 @@ interface SettingsWorkspaceProps {
   gdriveConnected: boolean
   onDisconnectDrive: () => void
   onConnectDrive: () => void
+  demoPortalEnabled: boolean
+  savingDemoToggle: boolean
+  onToggleDemoPortal: (next: boolean) => void
   restoreOpen: boolean
   restoreCode: string
   restoreFile: File | null
@@ -141,6 +144,9 @@ export default function SettingsWorkspace({
   gdriveConnected,
   onDisconnectDrive,
   onConnectDrive,
+  demoPortalEnabled,
+  savingDemoToggle,
+  onToggleDemoPortal,
   restoreOpen,
   restoreCode,
   restoreFile,
@@ -173,7 +179,7 @@ export default function SettingsWorkspace({
 
   return (
     <div className="space-y-5 sm:space-y-6 adm-panel-shift">
-      {/* Header Row with Calm Guide Trigger */}
+      {/* Header Row with Demo Preview Toggle + Calm Guide Trigger */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
           <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--adm-text-subtle)]">
@@ -184,20 +190,63 @@ export default function SettingsWorkspace({
           </h1>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setGuideTab('backup')
-            setGuideOpen(true)
-          }}
-          className="group inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl border border-[var(--adm-hairline)] bg-[var(--adm-elevated)] hover:border-[var(--adm-accent)] text-sm font-medium text-[var(--adm-text)] transition-[border-color,color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
-        >
-          <BookOpen
-            className="w-4 h-4 text-[var(--adm-text-muted)] group-hover:text-[var(--adm-accent)] transition-colors shrink-0"
-            strokeWidth={1.85}
-          />
-          <span>Panduan Backup &amp; Pemulihan</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto shrink-0">
+          {/* Demo Portal PWA Visibility Switch (Left of Panduan Backup) */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={demoPortalEnabled}
+            disabled={savingDemoToggle}
+            onClick={() => onToggleDemoPortal(!demoPortalEnabled)}
+            title="Aktifkan atau sembunyikan halaman Pratinjau Demo Portal Pasien (/pasien/demo)"
+            className="inline-flex items-center gap-2.5 h-10 px-3.5 rounded-xl border border-[var(--adm-hairline)] bg-[var(--adm-elevated)] hover:border-[var(--adm-accent)] text-xs sm:text-sm font-medium text-[var(--adm-text)] transition-[border-color,opacity] duration-150 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              {savingDemoToggle ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--adm-accent)]" />
+              ) : (
+                <Eye
+                  className={`w-4 h-4 ${
+                    demoPortalEnabled ? 'text-[var(--adm-accent)]' : 'text-[var(--adm-text-muted)]'
+                  }`}
+                  strokeWidth={1.85}
+                />
+              )}
+              <span>Demo PWA</span>
+            </span>
+            <span
+              aria-hidden="true"
+              className={`w-9 h-5 rounded-full transition-colors duration-200 flex items-center px-0.5 border ${
+                demoPortalEnabled
+                  ? 'bg-[var(--adm-accent)] border-transparent'
+                  : 'bg-[var(--adm-recessed)] border-[var(--adm-border-strong)]'
+              }`}
+            >
+              <span
+                className={`w-3.5 h-3.5 rounded-full transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  demoPortalEnabled
+                    ? 'translate-x-3.5 bg-white dark:bg-[#0E0F12]'
+                    : 'translate-x-0.5 bg-[var(--adm-text-subtle)]/75'
+                }`}
+              />
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setGuideTab('backup')
+              setGuideOpen(true)
+            }}
+            className="group inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl border border-[var(--adm-hairline)] bg-[var(--adm-elevated)] hover:border-[var(--adm-accent)] text-xs sm:text-sm font-medium text-[var(--adm-text)] transition-[border-color,color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 cursor-pointer whitespace-nowrap"
+          >
+            <BookOpen
+              className="w-4 h-4 text-[var(--adm-text-muted)] group-hover:text-[var(--adm-accent)] transition-colors shrink-0"
+              strokeWidth={1.85}
+            />
+            <span>Panduan Backup &amp; Pemulihan</span>
+          </button>
+        </div>
       </div>
 
       {/* Split-Column Settings Grid (lg:grid-cols-12 gap-6) */}
