@@ -170,6 +170,15 @@ export default function AdminDashboardPage() {
     router.replace('/admin/login')
   }, [router])
 
+  const handleTabChange = useCallback((nextTab: TabId) => {
+    setActiveTab(nextTab)
+    if (typeof window !== 'undefined') {
+      const nextUrl =
+        nextTab === 'antrian' ? '/admin/dashboard' : `/admin/dashboard?tab=${nextTab}`
+      window.history.replaceState({}, '', nextUrl)
+    }
+  }, [])
+
   /* --------------------------------------------------------------- BOOTSTRAP */
   useEffect(() => {
     const stored = localStorage.getItem('salsa_operator')
@@ -179,16 +188,21 @@ export default function AdminDashboardPage() {
 
     const params = new URLSearchParams(window.location.search)
     const tab = params.get('tab')
-    if (tab && TABS.some((t) => t.id === tab)) {
-      setActiveTab(tab as TabId)
+    const validTab = tab && TABS.some((t) => t.id === tab) ? (tab as TabId) : null
+    if (validTab) {
+      setActiveTab(validTab)
     }
     if (params.get('connected') === 'true') {
       toast.success('Google Drive berhasil terhubung')
     } else if (params.get('error')) {
       toast.error('Gagal menghubungkan Google Drive')
     }
-    if (tab || params.get('connected') || params.get('error')) {
-      window.history.replaceState({}, '', '/admin/dashboard')
+    if (params.get('connected') || params.get('error') || params.get('google_sync') || params.get('reason')) {
+      const cleanUrl =
+        validTab && validTab !== 'antrian'
+          ? `/admin/dashboard?tab=${validTab}`
+          : '/admin/dashboard'
+      window.history.replaceState({}, '', cleanUrl)
     }
 
     const bootstrap = async () => {
@@ -452,7 +466,7 @@ export default function AdminDashboardPage() {
       queueId: queue.id,
       nonce: Date.now(),
     })
-    setActiveTab('emr')
+    handleTabChange('emr')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -866,7 +880,7 @@ export default function AdminDashboardPage() {
     <AdminSidebar
       tabs={visibleTabs}
       activeTab={activeTab}
-      onTabChange={setActiveTab}
+      onTabChange={handleTabChange}
       queueCount={activeQueueBadgeCount}
       clinicOpen={clinicOpen}
       savingClinicStatus={savingClinicStatus}

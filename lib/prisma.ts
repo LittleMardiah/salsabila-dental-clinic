@@ -23,7 +23,7 @@ function resolveServerlessDatabaseUrl(rawUrl: string | undefined): string | unde
         parsed.searchParams.set('pgbouncer', 'true')
       }
       if (!parsed.searchParams.has('connection_limit')) {
-        parsed.searchParams.set('connection_limit', '1')
+        parsed.searchParams.set('connection_limit', '3')
       }
       if (!parsed.searchParams.has('pool_timeout')) {
         parsed.searchParams.set('pool_timeout', '20')

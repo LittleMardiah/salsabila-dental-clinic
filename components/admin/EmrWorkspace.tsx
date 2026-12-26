@@ -255,14 +255,72 @@ export default function EmrWorkspace({
     async (patient: PatientItem, queueId?: number | null, editVisit?: VisitItem) => {
       setSelectedPatient(patient)
       setViewMode('form')
-      setLoadingContext(true)
-      setEditingVisitId(null)
-      setExistingPhotos([])
       setDeletedPhotoIds([])
       setNewPhotoFiles([])
       setNewPhotoPreviews([])
       setPhotoViewer(null)
       setSavedToast('')
+
+      if (editVisit) {
+        // Hydrate Edit EMR state immediately (0ms) from the already-loaded visit
+        // so clicking "Edit" in Visit History feels instantaneous instead of waiting
+        // on round-trip network fetches.
+        const parsed = parseOdontogram(editVisit.catatanTambahan)
+        setEditingVisitId(editVisit.id)
+        setForm({
+          queueId: editVisit.queueId,
+          followUp: editVisit.followUpDate ? editVisit.followUpDate.slice(0, 10) : '',
+          followUpTime: editVisit.followUpTime || '',
+          complaint: editVisit.keluhanUtama || '',
+          diagnosis: editVisit.diagnosa || '',
+          procedure: editVisit.tindakan || '',
+          doctor: editVisit.dokterPenanggungJawab || 'drg. Salsabila',
+          prescription: editVisit.resepObat || '',
+          notes: stripOdontogram(editVisit.catatanTambahan),
+        })
+        if (parsed) {
+          setToothMarks(parsed.marks)
+          setTeethQuadrants(parsed.quadrants)
+          setLegendItems(parsed.legend)
+          setActiveBrush(parsed.legend[0] || null)
+        } else {
+          resetOdontogram()
+        }
+        setExistingPhotos(editVisit.photos || [])
+
+        const fallbackOption = {
+          id: editVisit.queueId,
+          label: editVisit.queueNumber
+            ? `${formatQueueNumber(editVisit.queueNumber)} — ${formatDateID(editVisit.queueDate)}`
+            : `Kunjungan #${editVisit.queueId}`,
+        }
+        setQueueOptions((prev) =>
+          prev.some((o) => o.id === editVisit.queueId) ? prev : [...prev, fallbackOption]
+        )
+
+        requestAnimationFrame(() =>
+          topRef.current?.scrollIntoView({
+            behavior: window.matchMedia('(max-width: 639px)').matches ? 'auto' : 'smooth',
+            block: 'start',
+          })
+        )
+
+        // Refresh queue dropdown options silently in the background without blocking editing.
+        try {
+          const options = await loadQueueOptions(patient.id)
+          const merged = options.some((o) => o.id === editVisit.queueId)
+            ? options
+            : [...options, fallbackOption]
+          setQueueOptions(merged)
+        } catch {
+          // Existing fallback option remains selectable.
+        }
+        return
+      }
+
+      setLoadingContext(true)
+      setEditingVisitId(null)
+      setExistingPhotos([])
       resetOdontogram()
 
       const currentQueue = queueId ? queues.find((q) => q.id === queueId) : undefined
@@ -278,53 +336,16 @@ export default function EmrWorkspace({
           loadHistory(patient.id),
         ])
 
-        let finalOptions = options
-        if (!editVisit) {
-          // A queue can only own one EMR record (unique constraint in the API).
-          const usedQueueIds = new Set(history.map((visit) => visit.queueId))
-          finalOptions = options.filter((option) => !usedQueueIds.has(option.id))
-        }
-        if (editVisit && !finalOptions.some((o) => o.id === editVisit.queueId)) {
-          finalOptions = [
-            ...finalOptions,
-            {
-              id: editVisit.queueId,
-              label: editVisit.queueNumber
-                ? `${formatQueueNumber(editVisit.queueNumber)} — ${formatDateID(editVisit.queueDate)}`
-                : `Kunjungan #${editVisit.queueId}`,
-            },
-          ]
-        }
+        // A queue can only own one EMR record (unique constraint in the API).
+        const usedQueueIds = new Set(history.map((visit) => visit.queueId))
+        const finalOptions = options.filter((option) => !usedQueueIds.has(option.id))
         setQueueOptions(finalOptions)
 
-        if (editVisit) {
-          const parsed = parseOdontogram(editVisit.catatanTambahan)
-          setEditingVisitId(editVisit.id)
-          setForm({
-            queueId: editVisit.queueId,
-            followUp: editVisit.followUpDate ? editVisit.followUpDate.slice(0, 10) : '',
-            followUpTime: editVisit.followUpTime || '',
-            complaint: editVisit.keluhanUtama || '',
-            diagnosis: editVisit.diagnosa || '',
-            procedure: editVisit.tindakan || '',
-            doctor: editVisit.dokterPenanggungJawab || 'drg. Salsabila',
-            prescription: editVisit.resepObat || '',
-            notes: stripOdontogram(editVisit.catatanTambahan),
-          })
-          if (parsed) {
-            setToothMarks(parsed.marks)
-            setTeethQuadrants(parsed.quadrants)
-            setLegendItems(parsed.legend)
-            setActiveBrush(parsed.legend[0] || null)
-          }
-          setExistingPhotos(editVisit.photos || [])
-        } else {
-          const target =
-            finalOptions.find((o) => o.id === queueId)?.id ||
-            finalOptions[0]?.id ||
-            0
-          setForm((prev) => ({ ...prev, queueId: target }))
-        }
+        const target =
+          finalOptions.find((o) => o.id === queueId)?.id ||
+          finalOptions[0]?.id ||
+          0
+        setForm((prev) => ({ ...prev, queueId: target }))
       } catch {
         toast.error('Gagal memuat data rekam medis pasien')
       } finally {
@@ -1676,12 +1697,13 @@ export default function EmrWorkspace({
             <button
               type="button"
               onClick={() => setHistoryOpen(true)}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 px-4 rounded-xl bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] hover:border-[var(--adm-accent)] text-sm font-medium text-[var(--adm-text)] transition-colors cursor-pointer sm:w-auto"
+              disabled={loadingContext}
+              className="inline-flex h-11 w-full items-center justify-center gap-2 px-4 rounded-xl bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] hover:border-[var(--adm-accent)] text-sm font-medium text-[var(--adm-text)] transition-colors cursor-pointer disabled:opacity-65 sm:w-auto"
             >
               <History className="w-4 h-4 text-[var(--adm-accent)]" strokeWidth={1.85} />
               <span>Riwayat Kunjungan</span>
               <span className="font-mono-tech text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-md bg-[var(--adm-elevated)] border border-[var(--adm-hairline)] text-[var(--adm-accent)]">
-                {visits.length}
+                {loadingContext ? '...' : visits.length}
               </span>
             </button>
             <button
