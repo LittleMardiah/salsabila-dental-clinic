@@ -3,9 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
+  AlertTriangle,
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Edit3,
   History,
@@ -21,6 +24,7 @@ import { toast } from 'sonner'
 import PhotoLightbox, { type LightboxPhoto } from '@/components/admin/PhotoLightbox'
 import ClinicalPhotoThumb from '@/components/admin/ClinicalPhotoThumb'
 import EmrModals from '@/components/admin/EmrModals'
+import { hasClinicalAllergy } from '@/components/patient/AllergyBadge'
 import {
   DangerConfirmModal,
   type DangerConfirmState,
@@ -51,6 +55,8 @@ const PROCEDURE_CHIPS = [
   'Bleaching',
 ]
 
+const EMR_PAGE_SIZE = 10
+
 type LegendItem = { id: string; label: string; color: string }
 type QueueOption = { id: number; label: string }
 
@@ -60,6 +66,10 @@ type EmrWorkspaceProps = {
   initialPatient?: PatientItem | null
   initialQueueId?: number | null
   activeOperator: string
+  demoMode?: boolean
+  demoPatients?: PatientItem[]
+  demoVisitsByPatient?: Record<number, VisitItem[]>
+  onDemoSaveVisit?: (patientId: number, visit: VisitItem, isEdit: boolean) => void
   onSaved?: () => void
   onUnauthorized?: () => void
 }
@@ -84,14 +94,19 @@ export default function EmrWorkspace({
   initialPatient,
   initialQueueId,
   activeOperator,
+  demoMode = false,
+  demoPatients,
+  demoVisitsByPatient,
+  onDemoSaveVisit,
   onSaved,
   onUnauthorized,
 }: EmrWorkspaceProps) {
   const router = useRouter()
   const [viewMode, setViewMode] = useState<'list' | 'form'>(initialPatient ? 'form' : 'list')
-  const [patients, setPatients] = useState<PatientItem[]>([])
+  const [patients, setPatients] = useState<PatientItem[]>(demoMode && demoPatients ? demoPatients : [])
   const [loadingPatients, setLoadingPatients] = useState(false)
   const [search, setSearch] = useState('')
+  const [patientPage, setPatientPage] = useState(1)
   const [selectedPatient, setSelectedPatient] = useState<PatientItem | null>(initialPatient || null)
   const [queueOptions, setQueueOptions] = useState<QueueOption[]>([])
   const [form, setForm] = useState(emptyForm())
@@ -135,6 +150,11 @@ export default function EmrWorkspace({
   }, [onUnauthorized, router])
 
   const fetchPatients = useCallback(async () => {
+    if (demoMode) {
+      setPatients(demoPatients || [])
+      setLoadingPatients(false)
+      return
+    }
     setLoadingPatients(true)
     try {
       const res = await fetch('/api/patients?limit=100')
@@ -146,10 +166,15 @@ export default function EmrWorkspace({
     } finally {
       setLoadingPatients(false)
     }
-  }, [handleAuthFailure])
+  }, [demoMode, demoPatients, handleAuthFailure])
 
   const loadHistory = useCallback(
     async (patientId: number): Promise<VisitItem[]> => {
+      if (demoMode) {
+        const list = (demoVisitsByPatient?.[patientId] || []) as VisitItem[]
+        setVisits(list)
+        return list
+      }
       try {
         const res = await fetch(`/api/patient/${patientId}/emr`)
         if (res.status === 401) {
@@ -167,7 +192,7 @@ export default function EmrWorkspace({
       }
       return []
     },
-    [handleAuthFailure]
+    [demoMode, demoVisitsByPatient, handleAuthFailure]
   )
 
   const loadQueueOptions = useCallback(
@@ -182,6 +207,16 @@ export default function EmrWorkspace({
             `${formatQueueNumber(q.queueNumber)} — ${QUEUE_STATUS_LABEL[q.status] || q.status}`
           )
         })
+
+      if (demoMode) {
+        if (options.size === 0) {
+          options.set(
+            99_000 + patientId,
+            `Kunjungan Simulasi — ${formatDateID(new Date().toISOString())}`
+          )
+        }
+        return Array.from(options.entries()).map(([id, label]) => ({ id, label }))
+      }
 
       try {
         const res = await fetch(`/api/patient/${patientId}/completed-queues`)
@@ -201,7 +236,7 @@ export default function EmrWorkspace({
 
       return Array.from(options.entries()).map(([id, label]) => ({ id, label }))
     },
-    [queues, handleAuthFailure]
+    [demoMode, queues, handleAuthFailure]
   )
 
   const resetOdontogram = () => {
@@ -551,6 +586,76 @@ export default function EmrWorkspace({
     }
 
     setSaving(true)
+
+    if (demoMode) {
+      const embeddedNotes = embedOdontogram(form.notes, {
+        marks: toothMarks,
+        quadrants: teethQuadrants,
+        legend: legendItems,
+      })
+      const keptPhotos = existingPhotos.filter((p) => !deletedPhotoIds.includes(p.id))
+      const uploadedLocalPhotos: VisitItem['photos'] = [
+        ...newPhotoFiles.map((file, idx) => ({
+          id: Date.now() + idx,
+          fileId: null,
+          fileName: file.name,
+          url: URL.createObjectURL(file),
+        })),
+        ...(jawScanFile
+          ? [
+              {
+                id: Date.now() + 999,
+                fileId: null,
+                fileName: jawScanFile.name,
+                url: URL.createObjectURL(jawScanFile),
+              },
+            ]
+          : []),
+      ]
+      const matchedQueue = queues.find((q) => q.id === form.queueId)
+      const nowIso = new Date().toISOString()
+      const nextVisitId = editingVisitId || Date.now()
+      const nextVisit: VisitItem = {
+        id: nextVisitId,
+        queueId: form.queueId,
+        queueNumber: matchedQueue?.queueNumber ?? null,
+        queueDate: matchedQueue?.createdAt ?? nowIso,
+        keluhanUtama: form.complaint || null,
+        diagnosa: form.diagnosis.trim(),
+        tindakan: form.procedure.trim(),
+        resepObat: form.prescription || null,
+        catatanTambahan: embeddedNotes,
+        dokterPenanggungJawab: form.doctor.trim(),
+        followUpDate: form.followUp ? `${form.followUp}T00:00:00.000Z` : null,
+        followUpTime: form.followUpTime.trim() || null,
+        createdAt: nowIso,
+        photos: [...keptPhotos, ...uploadedLocalPhotos],
+      }
+
+      onDemoSaveVisit?.(selectedPatient.id, nextVisit, Boolean(editingVisitId))
+      setVisits((prev) =>
+        editingVisitId
+          ? prev.map((v) => (v.id === editingVisitId ? nextVisit : v))
+          : [nextVisit, ...prev]
+      )
+      setEditingVisitId(nextVisitId)
+      setExistingPhotos(nextVisit.photos)
+      setDeletedPhotoIds([])
+      setNewPhotoFiles([])
+      setNewPhotoPreviews([])
+      setJawScanFile(null)
+      setJawScanPreview(null)
+      const message = editingVisitId
+        ? 'Rekam medis simulasi berhasil diperbarui (hanya lokal).'
+        : 'EMR simulasi tersimpan ke riwayat kunjungan (reset saat refresh).'
+      setSavedToast(message)
+      toast.success(message)
+      if (onSaved) onSaved()
+      setSaving(false)
+      setTimeout(() => setSavedToast(''), 3600)
+      return
+    }
+
     const body = new FormData()
     body.append('queueId', String(form.queueId))
     body.append('keluhanUtama', form.complaint)
@@ -628,9 +733,58 @@ export default function EmrWorkspace({
     )
   })
 
+  useEffect(() => {
+    setPatientPage(1)
+  }, [search, patients.length])
+
+  const totalPatientsCount = filteredPatients.length
+  const totalPatientPages = Math.max(1, Math.ceil(totalPatientsCount / EMR_PAGE_SIZE))
+  const safePatientPage = Math.min(patientPage, totalPatientPages)
+  const patientStartIndex = (safePatientPage - 1) * EMR_PAGE_SIZE
+  const paginatedPatients = filteredPatients.slice(
+    patientStartIndex,
+    patientStartIndex + EMR_PAGE_SIZE
+  )
+  const patientRangeStart = totalPatientsCount === 0 ? 0 : patientStartIndex + 1
+  const patientRangeEnd = Math.min(patientStartIndex + EMR_PAGE_SIZE, totalPatientsCount)
+
   /* ------------------------------------------------------------------ LIST */
   if (viewMode === 'list') {
     const isFiltering = search.trim().length > 0
+
+    const renderPaginationBar = () => {
+      if (totalPatientsCount <= EMR_PAGE_SIZE) return null
+      return (
+        <div className="px-4 sm:px-5 py-3 border-t border-[var(--adm-hairline)] bg-[var(--adm-recessed)]/45 flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs text-[var(--adm-text-muted)] tabular-nums">
+            Menampilkan {patientRangeStart}–{patientRangeEnd} dari {totalPatientsCount} pasien
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPatientPage((prev) => Math.max(1, prev - 1))}
+              disabled={safePatientPage <= 1}
+              className="group inline-flex h-9 items-center gap-1 px-3.5 rounded-xl bg-[var(--adm-elevated)] border border-[var(--adm-hairline)] hover:border-[var(--adm-accent)] text-xs font-semibold text-[var(--adm-text)] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <ChevronLeft className="w-3.5 h-3.5 text-[var(--adm-text-muted)] group-hover:text-[var(--adm-accent)] transition-colors" />
+              <span>Sebelumnya</span>
+            </button>
+            <span className="font-mono-tech text-xs tabular-nums text-[var(--adm-text-subtle)] px-1">
+              {safePatientPage} / {totalPatientPages}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPatientPage((prev) => Math.min(totalPatientPages, prev + 1))}
+              disabled={safePatientPage >= totalPatientPages}
+              className="group inline-flex h-9 items-center gap-1 px-3.5 rounded-xl bg-[var(--adm-elevated)] border border-[var(--adm-hairline)] hover:border-[var(--adm-accent)] text-xs font-semibold text-[var(--adm-text)] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <span>Berikutnya</span>
+              <ChevronRight className="w-3.5 h-3.5 text-[var(--adm-text-muted)] group-hover:text-[var(--adm-accent)] transition-colors" />
+            </button>
+          </div>
+        </div>
+      )
+    }
 
     return (
       <div className="space-y-5 sm:space-y-6">
@@ -736,17 +890,31 @@ export default function EmrWorkspace({
                     </td>
                   </tr>
                 ) : (
-                  filteredPatients.map((patient, index) => (
+                  paginatedPatients.map((patient, index) => {
+                    const rowNumber = patientStartIndex + index + 1
+                    const patientHasAllergy = hasClinicalAllergy(patient.allergies)
+                    return (
                     <tr
                       key={patient.id}
                       className="transition-colors duration-150 hover:bg-[var(--adm-surface-hover)]"
                     >
                       <td className="py-3 pl-5 pr-3 align-middle whitespace-nowrap font-mono-tech text-xs font-semibold tabular-nums text-[var(--adm-text-subtle)]">
-                        {String(index + 1).padStart(2, '0')}
+                        {String(rowNumber).padStart(2, '0')}
                       </td>
                       <td className="py-3 px-3 align-middle min-w-[200px]">
-                        <div className="font-semibold text-sm text-[var(--adm-text)] leading-snug">
-                          {patient.name}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-sm text-[var(--adm-text)] leading-snug">
+                            {patient.name}
+                          </span>
+                          {patientHasAllergy && (
+                            <span
+                              title={`Alergi Obat: ${patient.allergies}`}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 border border-amber-300 text-amber-900 dark:bg-amber-500/15 dark:border-amber-400/35 dark:text-amber-200 text-[10px] font-semibold"
+                            >
+                              <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
+                              <span>Alergi</span>
+                            </span>
+                          )}
                         </div>
                         <div className="mt-0.5 font-mono-tech text-[11px] tabular-nums text-[var(--adm-text-subtle)]">
                           {patient.noRm || 'No. RM belum terbit'}
@@ -795,11 +963,13 @@ export default function EmrWorkspace({
                         </button>
                       </td>
                     </tr>
-                  ))
+                    )
+                  })
                 )}
               </tbody>
             </table>
           </div>
+          {renderPaginationBar()}
         </div>
 
         {/* Mobile Patient Cards (< md) */}
@@ -827,16 +997,25 @@ export default function EmrWorkspace({
               )}
             </div>
           ) : (
-            filteredPatients.map((patient, index) => (
+            paginatedPatients.map((patient, index) => {
+              const rowNumber = patientStartIndex + index + 1
+              const patientHasAllergy = hasClinicalAllergy(patient.allergies)
+              return (
               <article key={patient.id} className="p-4 space-y-3">
                 <div className="min-w-0">
-                  <div className="flex items-baseline gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono-tech text-[11px] font-semibold tabular-nums text-[var(--adm-text-subtle)] shrink-0">
-                      {String(index + 1).padStart(2, '0')}
+                      {String(rowNumber).padStart(2, '0')}
                     </span>
                     <h3 className="text-sm font-semibold text-[var(--adm-text)] break-words">
                       {patient.name}
                     </h3>
+                    {patientHasAllergy && (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 border border-amber-300 text-amber-900 dark:bg-amber-500/15 dark:border-amber-400/35 dark:text-amber-200 text-[10px] font-semibold">
+                        <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
+                        <span>Alergi</span>
+                      </span>
+                    )}
                   </div>
                   <p className="mt-0.5 pl-6 font-mono-tech text-[11px] tabular-nums text-[var(--adm-text-subtle)]">
                     {patient.noRm || 'No. RM belum terbit'}
@@ -867,8 +1046,10 @@ export default function EmrWorkspace({
                   Kelola EMR
                 </button>
               </article>
-            ))
+              )
+            })
           )}
+          {renderPaginationBar()}
         </div>
       </div>
     )
@@ -913,8 +1094,25 @@ export default function EmrWorkspace({
                 <span className="text-[var(--adm-accent)]">{selectedPatient?.name}</span>
               </h1>
               <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] font-mono-tech text-[11px] font-semibold tracking-[0.04em] tabular-nums text-[var(--adm-text-muted)]">
-                {selectedPatient?.noRm || 'No. RM belum terbit'}
+                {(patients.find((p) => p.id === selectedPatient?.id)?.noRm ??
+                  selectedPatient?.noRm) ||
+                  'No. RM belum terbit'}
               </span>
+              {(() => {
+                const resolvedAllergies =
+                  patients.find((p) => p.id === selectedPatient?.id)?.allergies ??
+                  selectedPatient?.allergies
+                if (!hasClinicalAllergy(resolvedAllergies)) return null
+                return (
+                  <span
+                    role="status"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 dark:bg-amber-500/15 dark:border-amber-400/35 dark:text-amber-100 text-xs font-semibold"
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300 shrink-0" />
+                    <span>Alergi Obat: {resolvedAllergies}</span>
+                  </span>
+                )
+              })()}
             </div>
           </div>
 

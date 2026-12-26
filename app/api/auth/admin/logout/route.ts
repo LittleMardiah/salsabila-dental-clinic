@@ -23,6 +23,7 @@ function extractAdminTokenCookie(cookieHeader: string): string | null {
 
 export async function POST(request: Request) {
   let username = 'unknown'
+  let isDemoSession = false
   const token = extractAdminTokenCookie(request.headers.get('cookie') || '')
   const jwtSecret = process.env.JWT_SECRET
 
@@ -33,9 +34,12 @@ export async function POST(request: Request) {
       })
       if (isAdminTokenPayload(decoded)) {
         username = decoded.username
-        // Server-side revocation: bump sessionVersion so copied/stolen admin
-        // cookies stop working immediately instead of surviving until expiry.
-        await revokeAdminSessions(decoded.username, decoded.sessionVersion)
+        isDemoSession = Boolean(decoded.isDemo)
+        if (!isDemoSession) {
+          // Server-side revocation: bump sessionVersion so copied/stolen admin
+          // cookies stop working immediately instead of surviving until expiry.
+          await revokeAdminSessions(decoded.username, decoded.sessionVersion)
+        }
       }
     } catch {
       // Invalid/expired token — still clear browser cookies below.
@@ -60,8 +64,10 @@ export async function POST(request: Request) {
   })
   response.cookies.delete('admin_code_verified')
 
-  const ip = getClientIp(request)
-  await addAuditLog(username, 'LOGOUT', 'admin', username, {}, ip)
+  if (!isDemoSession) {
+    const ip = getClientIp(request)
+    await addAuditLog(username, 'LOGOUT', 'admin', username, {}, ip)
+  }
 
   return response
 }

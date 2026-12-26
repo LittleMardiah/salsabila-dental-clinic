@@ -4,8 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   FileText,
+  RotateCcw,
   Settings,
   ShieldAlert,
+  Sparkles,
   Users,
   Wallet,
 } from 'lucide-react'
@@ -23,13 +25,17 @@ import FinanceWorkspace, { type ReconcileHistoryItem } from '@/components/admin/
 import FinanceModals from '@/components/admin/FinanceModals'
 import AuditLogWorkspace from '@/components/admin/AuditLogWorkspace'
 import SettingsWorkspace, { type DriveStorageState } from '@/components/admin/SettingsWorkspace'
-import { formatQueueNumber } from '@/lib/ui-theme'
+import { formatQueueNumber, formatRupiah } from '@/lib/ui-theme'
 import { clinicDateString } from '@/lib/clinic-date'
+import { createAdminDemoState } from '@/lib/admin-demo-data'
 import {
   type AuditEntry,
+  type FinanceAnalyticsPayload,
+  type FinanceDemoScenario,
   type PatientItem,
   type QueueItem,
   type TransactionItem,
+  type VisitItem,
 } from '@/lib/dashboard-types'
 
 const TABS = [
@@ -76,10 +82,22 @@ function digitsOnly(value: string) {
   return value.replace(/\D/g, '')
 }
 
+function deriveQueueStats(list: QueueItem[]): PublicQueueStats {
+  const called = list.find((q) => q.status === 'CALLED')
+  const waitingCount = list.filter((q) => q.status === 'WAITING').length
+  return {
+    servingNumber: called ? formatQueueNumber(called.queueNumber) : null,
+    waitingCount,
+    totalToday: list.length,
+  }
+}
+
 export default function AdminDashboardPage() {
   const router = useRouter()
   const { theme } = useDarkMode()
 
+  const [authChecked, setAuthChecked] = useState(false)
+  const [isDemo, setIsDemo] = useState(false)
   const [adminUsername, setAdminUsername] = useState('Admin')
   const [clinicOpen, setClinicOpen] = useState(true)
   const [savingClinicStatus, setSavingClinicStatus] = useState(false)
@@ -97,6 +115,17 @@ export default function AdminDashboardPage() {
   const [loadingQueues, setLoadingQueues] = useState(true)
   const [queueError, setQueueError] = useState('')
   const [queueSearch, setQueueSearch] = useState('')
+
+  // Demo-only local EMR & Finance stores
+  const [demoPatients, setDemoPatients] = useState<PatientItem[]>([])
+  const [demoVisitsByPatient, setDemoVisitsByPatient] = useState<Record<number, VisitItem[]>>({})
+  const [demoScenario, setDemoScenario] = useState<FinanceDemoScenario>('growth')
+  const [demoTrxByScenario, setDemoTrxByScenario] = useState<
+    Record<FinanceDemoScenario, TransactionItem[]> | null
+  >(null)
+  const [demoAnalyticsByScenario, setDemoAnalyticsByScenario] = useState<
+    Record<FinanceDemoScenario, FinanceAnalyticsPayload> | null
+  >(null)
 
   // Registration
   const [regType, setRegType] = useState<'manual' | 'online' | null>(null)
@@ -116,9 +145,12 @@ export default function AdminDashboardPage() {
   // Finance
   const [transactions, setTransactions] = useState<TransactionItem[]>([])
   const [financeLoading, setFinanceLoading] = useState(false)
+  const [financeAnalytics, setFinanceAnalytics] = useState<FinanceAnalyticsPayload | null>(null)
+  const [analyticsLoading, setAnalyticsLoading] = useState(false)
   const [financeTab, setFinanceTab] = useState<'pending' | 'confirmed'>('pending')
   const [financeSubView, setFinanceSubView] = useState<'overview' | 'reconcile'>('overview')
   const [paymentTarget, setPaymentTarget] = useState<TransactionItem | null>(null)
+  const [invoiceTarget, setInvoiceTarget] = useState<TransactionItem | null>(null)
   const [payAmount, setPayAmount] = useState('')
   const [payMethod, setPayMethod] = useState<'CASH' | 'TRANSFER'>('CASH')
   const [payProof, setPayProof] = useState<File | null>(null)
@@ -181,6 +213,55 @@ export default function AdminDashboardPage() {
     }
   }, [])
 
+  const pushDemoAudit = useCallback(
+    (action: string, detail: string) => {
+      setAuditLogs((prev) => [
+        {
+          id: Date.now() + Math.floor(Math.random() * 1000),
+          timestamp: new Date().toISOString(),
+          admin: activeOperator,
+          action,
+          detail,
+          status: 'Berhasil',
+        },
+        ...prev,
+      ])
+    },
+    [activeOperator]
+  )
+
+  const hydrateDemoSandbox = useCallback((showToast = false) => {
+    const demo = createAdminDemoState()
+    setClinicOpen(demo.clinicOpen)
+    setDemoPortalEnabled(demo.demoPortalEnabled)
+    setQueues(demo.queues)
+    setPublicStats(deriveQueueStats(demo.queues))
+    setLoadingQueues(false)
+    setQueueError('')
+    setDemoPatients(demo.patients)
+    setDemoVisitsByPatient(demo.visitsByPatient)
+    setDemoScenario('growth')
+    setDemoTrxByScenario(demo.transactionsByScenario)
+    setDemoAnalyticsByScenario(demo.analyticsByScenario)
+    setTransactions(demo.transactionsByScenario.growth)
+    setFinanceAnalytics(demo.analyticsByScenario.growth)
+    setFinanceLoading(false)
+    setAnalyticsLoading(false)
+    setReconcileHistory(demo.reconcileHistory)
+    setAuditLogs(demo.auditLogs)
+    setAuditLoading(false)
+    setDriveStorage(demo.driveStorage)
+    setGdriveConnected(true)
+    setStorageLoading(false)
+    setStorageError(false)
+    setHiddenMenus([])
+    setDraftPrefs({ antrian: true, emr: true, keuangan: true, audit: true })
+    setEmrSeed(null)
+    if (showToast) {
+      toast.success('Data simulasi demo dikembalikan ke kondisi awal')
+    }
+  }, [])
+
   /* --------------------------------------------------------------- BOOTSTRAP */
   useEffect(() => {
     const stored = localStorage.getItem('salsa_operator')
@@ -199,7 +280,12 @@ export default function AdminDashboardPage() {
     } else if (params.get('error')) {
       toast.error('Gagal menghubungkan Google Drive')
     }
-    if (params.get('connected') || params.get('error') || params.get('google_sync') || params.get('reason')) {
+    if (
+      params.get('connected') ||
+      params.get('error') ||
+      params.get('google_sync') ||
+      params.get('reason')
+    ) {
       const cleanUrl =
         validTab && validTab !== 'antrian'
           ? `/admin/dashboard?tab=${validTab}`
@@ -209,19 +295,28 @@ export default function AdminDashboardPage() {
 
     const bootstrap = async () => {
       try {
-        const [adminRes, prefRes, statusRes] = await Promise.all([
-          fetch('/api/auth/admin/check', { cache: 'no-store' }),
-          fetch('/api/preferences', { cache: 'no-store' }),
-          fetch('/api/clinic/status', { cache: 'no-store' }),
-        ])
+        const adminRes = await fetch('/api/auth/admin/check', { cache: 'no-store' })
         if (adminRes.status === 401) {
           router.replace('/admin/login')
           return
         }
-        if (adminRes.ok) {
-          const data = await adminRes.json()
-          setAdminUsername(data.username || 'Admin')
+        const adminData = adminRes.ok ? await adminRes.json() : {}
+        setAdminUsername(adminData.username || 'Admin')
+
+        if (adminData.isDemo === true) {
+          setIsDemo(true)
+          hydrateDemoSandbox(false)
+          setAuthChecked(true)
+          return
         }
+
+        setIsDemo(false)
+        setAuthChecked(true)
+
+        const [prefRes, statusRes] = await Promise.all([
+          fetch('/api/preferences', { cache: 'no-store' }),
+          fetch('/api/clinic/status', { cache: 'no-store' }),
+        ])
         if (prefRes.ok) {
           const data = await prefRes.json()
           setHiddenMenus(data.hiddenMenus || [])
@@ -241,11 +336,11 @@ export default function AdminDashboardPage() {
           }
         }
       } catch {
-        // Individual panels surface their own errors.
+        setAuthChecked(true)
       }
     }
     bootstrap()
-  }, [router])
+  }, [router, hydrateDemoSandbox])
 
   useEffect(() => {
     if (!visibleTabs.some((tab) => tab.id === activeTab)) {
@@ -256,12 +351,12 @@ export default function AdminDashboardPage() {
   /* ------------------------------------------------------------------ QUEUES */
   const fetchQueues = useCallback(
     async (silent = false) => {
+      if (isDemo) return
       if (!silent) setLoadingQueues(true)
       try {
         const res = await fetch('/api/queue', { cache: 'no-store' })
         if (res.status === 401) {
           if (silent) {
-            // Confirm genuine session revocation before kicking admin out on a background poll.
             try {
               const verifyRes = await fetch('/api/auth/admin/check', { cache: 'no-store' })
               if (verifyRes.status === 401) return handleUnauthorized()
@@ -273,7 +368,6 @@ export default function AdminDashboardPage() {
           return handleUnauthorized()
         }
         if (res.status === 503) {
-          // Transient DB pooler outage: fail-closed server-side without logging admin out.
           if (!silent) setQueueError('Server database sedang sibuk. Mencoba kembali...')
           return
         }
@@ -306,10 +400,11 @@ export default function AdminDashboardPage() {
         setLoadingQueues(false)
       }
     },
-    [handleUnauthorized]
+    [isDemo, handleUnauthorized]
   )
 
   useEffect(() => {
+    if (!authChecked || isDemo) return
     fetchQueues()
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return
@@ -323,7 +418,7 @@ export default function AdminDashboardPage() {
       clearInterval(interval)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [fetchQueues])
+  }, [authChecked, isDemo, fetchQueues])
 
   const visibleQueues = useMemo(() => {
     const term = queueSearch.trim().toLowerCase()
@@ -375,6 +470,24 @@ export default function AdminDashboardPage() {
   }
 
   const callQueue = async (queue: QueueItem) => {
+    if (isDemo) {
+      const nowIso = new Date().toISOString()
+      setQueues((prev) => {
+        const next = prev.map((q) => {
+          if (q.id === queue.id) return { ...q, status: 'CALLED' as const, calledAt: nowIso }
+          if (q.status === 'CALLED') return { ...q, status: 'WAITING' as const }
+          return q
+        })
+        setPublicStats(deriveQueueStats(next))
+        return next
+      })
+      const qNo = formatQueueNumber(queue.queueNumber)
+      toast.success(`${qNo} dipanggil (Simulasi)`)
+      playChimeAndVoice(qNo, queue.patientName)
+      pushDemoAudit('CALL_QUEUE', `Memanggil antrean ${qNo} atas nama ${queue.patientName}.`)
+      return
+    }
+
     try {
       const res = await fetch('/api/queue/call', {
         method: 'POST',
@@ -396,6 +509,46 @@ export default function AdminDashboardPage() {
   }
 
   const completeQueue = async (queue: QueueItem) => {
+    if (isDemo) {
+      const nowIso = new Date().toISOString()
+      setQueues((prev) => {
+        const next = prev.map((q) =>
+          q.id === queue.id ? { ...q, status: 'COMPLETED' as const, completedAt: nowIso } : q
+        )
+        setPublicStats(deriveQueueStats(next))
+        return next
+      })
+      const matchedPatient = demoPatients.find((p) => p.id === queue.patientId)
+      const existsTrx = transactions.some((t) => t.queueId === queue.id)
+      if (!existsTrx) {
+        const newTrx: TransactionItem = {
+          id: Date.now(),
+          queueId: queue.id,
+          patientId: queue.patientId,
+          amount: 450_000,
+          paymentMethod: null,
+          status: 'PENDING',
+          receiptUrl: null,
+          createdAt: nowIso,
+          confirmedAt: null,
+          patient: {
+            name: queue.patientName,
+            noRm: matchedPatient?.noRm ?? queue.noRm ?? null,
+            phone: queue.phone,
+          },
+          queue: { queueNumber: queue.queueNumber, procedure: queue.keluhan || 'Perawatan Gigi' },
+        }
+        setTransactions((prev) => [newTrx, ...prev])
+        setDemoTrxByScenario((prev) =>
+          prev ? { ...prev, [demoScenario]: [newTrx, ...prev[demoScenario]] } : prev
+        )
+      }
+      const qNo = formatQueueNumber(queue.queueNumber)
+      toast.success(`Antrean ${qNo} selesai · Tagihan masuk ke Keuangan (Simulasi)`)
+      pushDemoAudit('COMPLETE_QUEUE', `Menyelesaikan layanan antrean ${qNo} atas nama ${queue.patientName}.`)
+      return
+    }
+
     try {
       const res = await fetch(`/api/queue/${queue.id}/complete`, { method: 'PATCH' })
       const data = await res.json().catch(() => ({}))
@@ -420,6 +573,56 @@ export default function AdminDashboardPage() {
     }
     setRegError('')
     setRegistering(true)
+
+    if (isDemo) {
+      const nextNum = queues.reduce((max, q) => Math.max(max, q.queueNumber), 0) + 1
+      const newPatientId = Date.now()
+      const newNoRm = `RM-2026-${String(demoPatients.length + 41).padStart(4, '0')}`
+      const code =
+        regType === 'online' ? `SD-${Math.floor(1000 + Math.random() * 9000)}` : null
+      const nowIso = new Date().toISOString()
+
+      const newPatient: PatientItem = {
+        id: newPatientId,
+        noRm: newNoRm,
+        name: regForm.name.trim(),
+        phone: regForm.phone.trim() || null,
+        email: regForm.email.trim() || null,
+        allergies: null,
+      }
+      const newQueue: QueueItem = {
+        id: Date.now() + 1,
+        queueNumber: nextNum,
+        patientId: newPatientId,
+        patientName: newPatient.name,
+        noRm: newNoRm,
+        phone: newPatient.phone,
+        email: newPatient.email,
+        keluhan: regForm.complaint.trim() || null,
+        status: 'WAITING',
+        patientCode: code,
+        createdAt: nowIso,
+      }
+      setDemoPatients((prev) => [newPatient, ...prev])
+      setQueues((prev) => {
+        const next = [...prev, newQueue]
+        setPublicStats(deriveQueueStats(next))
+        return next
+      })
+      const queueNo = formatQueueNumber(nextNum)
+      setTicket({ queueNo, name: newPatient.name, code })
+      setRegType(null)
+      setRegError('')
+      setRegForm({ name: '', phone: '', email: '', complaint: '' })
+      toast.success(`Antrean ${queueNo} berhasil dibuat (Simulasi)`)
+      pushDemoAudit(
+        'CREATE_QUEUE',
+        `Mendaftarkan antrean ${queueNo} atas nama ${newPatient.name} (${regType === 'online' ? 'Online' : 'Manual'}).`
+      )
+      setRegistering(false)
+      return
+    }
+
     try {
       const res = await fetch('/api/queue', {
         method: 'POST',
@@ -461,9 +664,11 @@ export default function AdminDashboardPage() {
   }
 
   const openEmrForQueue = (queue: QueueItem) => {
+    const matchedDemo = isDemo ? demoPatients.find((p) => p.id === queue.patientId) : undefined
     setEmrSeed({
-      patient: {
+      patient: matchedDemo || {
         id: queue.patientId,
+        noRm: queue.noRm ?? null,
         name: queue.patientName,
         phone: queue.phone,
         email: queue.email,
@@ -477,6 +682,15 @@ export default function AdminDashboardPage() {
 
   const updateClinicStatus = async (isOpen: boolean) => {
     if (clinicOpen === isOpen || savingClinicStatus) return
+    if (isDemo) {
+      setClinicOpen(isOpen)
+      toast.success(isOpen ? 'Klinik dibuka (Simulasi)' : 'Klinik ditutup (Simulasi)')
+      pushDemoAudit(
+        'UPDATE_CLINIC_STATUS',
+        isOpen ? 'Membuka operasional klinik (Simulasi).' : 'Menutup operasional klinik (Simulasi).'
+      )
+      return
+    }
     setSavingClinicStatus(true)
     try {
       const res = await fetch('/api/clinic/status', {
@@ -505,6 +719,11 @@ export default function AdminDashboardPage() {
       activeOperator === 'Drg. Salsabila' ? 'Admin Resepsionis' : 'Drg. Salsabila'
     setActiveOperator(next)
     localStorage.setItem('salsa_operator', next)
+    if (isDemo) {
+      toast.success(`Operator aktif: ${next}`)
+      pushDemoAudit('SWITCH_OPERATOR', `Mengganti operator aktif menjadi ${next}.`)
+      return
+    }
     try {
       await fetch('/api/audit-log', {
         method: 'POST',
@@ -529,6 +748,7 @@ export default function AdminDashboardPage() {
 
   /* ------------------------------------------------------------------ FINANCE */
   const fetchTransactions = useCallback(async () => {
+    if (isDemo) return
     setFinanceLoading(true)
     try {
       const res = await fetch(`/api/finance/transactions?date=${todayInput()}`, {
@@ -546,7 +766,30 @@ export default function AdminDashboardPage() {
     } finally {
       setFinanceLoading(false)
     }
-  }, [handleUnauthorized])
+  }, [isDemo, handleUnauthorized])
+
+  const fetchFinanceAnalytics = useCallback(async () => {
+    if (isDemo) return
+    setAnalyticsLoading(true)
+    try {
+      const res = await fetch('/api/finance/analytics', { cache: 'no-store' })
+      if (res.status === 401) return handleUnauthorized()
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.data) {
+        setFinanceAnalytics(data.data)
+      }
+    } catch {
+      // Keep chart calm if analytics temporarily fails.
+    } finally {
+      setAnalyticsLoading(false)
+    }
+  }, [isDemo, handleUnauthorized])
+
+  const handleChangeDemoScenario = (nextScenario: FinanceDemoScenario) => {
+    setDemoScenario(nextScenario)
+    if (demoTrxByScenario) setTransactions(demoTrxByScenario[nextScenario])
+    if (demoAnalyticsByScenario) setFinanceAnalytics(demoAnalyticsByScenario[nextScenario])
+  }
 
   const confirmedTrx = transactions.filter((t) => t.status === 'CONFIRMED')
   const pendingTrx = transactions.filter((t) => t.status === 'PENDING')
@@ -563,10 +806,15 @@ export default function AdminDashboardPage() {
   const variance = physicalTotal - systemTotal
 
   useEffect(() => {
-    if (activeTab === 'keuangan') fetchTransactions()
-  }, [activeTab, fetchTransactions])
+    if (!authChecked || isDemo) return
+    if (activeTab === 'keuangan') {
+      fetchTransactions()
+      fetchFinanceAnalytics()
+    }
+  }, [authChecked, isDemo, activeTab, fetchTransactions, fetchFinanceAnalytics])
 
   const fetchReconcileHistory = useCallback(async () => {
+    if (isDemo) return
     try {
       const res = await fetch('/api/finance/reconcile?limit=30', { cache: 'no-store' })
       if (res.status === 401) return handleUnauthorized()
@@ -575,13 +823,13 @@ export default function AdminDashboardPage() {
     } catch {
       toast.error('Gagal memuat riwayat rekonsiliasi')
     }
-  }, [handleUnauthorized])
+  }, [isDemo, handleUnauthorized])
 
   const openReconcile = () => {
     setFinanceSubView('reconcile')
     setPhysicalCash(String(systemTotal))
     setReconcileNotes('')
-    fetchReconcileHistory()
+    if (!isDemo) fetchReconcileHistory()
   }
 
   const requestReconcile = () => {
@@ -593,6 +841,28 @@ export default function AdminDashboardPage() {
   }
 
   const commitReconcile = async () => {
+    if (isDemo) {
+      const nowIso = new Date().toISOString()
+      setReconcileHistory((prev) => [
+        {
+          id: Date.now(),
+          date: nowIso,
+          totalRecorded: physicalTotal,
+          adminId: activeOperator,
+          notes: reconcileNotes.trim() || 'Simulasi tutup kas harian.',
+          reconciledAt: nowIso,
+        },
+        ...prev,
+      ])
+      setReconcileConfirmOpen(false)
+      toast.success('Rekonsiliasi harian tersimpan (Simulasi)')
+      pushDemoAudit(
+        'RECONCILE',
+        `Menyimpan rekonsiliasi harian ${formatRupiah(physicalTotal)} (Simulasi).`
+      )
+      return
+    }
+
     setReconciling(true)
     try {
       const res = await fetch('/api/finance/reconcile', {
@@ -641,10 +911,73 @@ export default function AdminDashboardPage() {
       toast.error('Jumlah pembayaran harus lebih dari 0')
       return
     }
-    if (payMethod === 'TRANSFER' && !payProof) {
+    if (!isDemo && payMethod === 'TRANSFER' && !payProof) {
       toast.error('Unggah bukti transfer terlebih dahulu')
       return
     }
+
+    if (isDemo) {
+      const nowIso = new Date().toISOString()
+      const updatedList = transactions.map((trx) =>
+        trx.id === paymentTarget.id
+          ? {
+              ...trx,
+              amount,
+              paymentMethod: payMethod,
+              status: 'CONFIRMED' as const,
+              confirmedAt: nowIso,
+            }
+          : trx
+      )
+      setTransactions(updatedList)
+      setDemoTrxByScenario((prev) => (prev ? { ...prev, [demoScenario]: updatedList } : prev))
+
+      // Reflect the newly confirmed payment live in today's bar on the demo chart.
+      if (financeAnalytics) {
+        const bumpLastPoint = (
+          summary: FinanceAnalyticsPayload['daily']
+        ): FinanceAnalyticsPayload['daily'] => {
+          const nextPoints = summary.points.map((pt, idx) =>
+            idx === summary.points.length - 1
+              ? {
+                  ...pt,
+                  revenue: pt.revenue + amount,
+                  cash: pt.cash + (payMethod === 'CASH' ? amount : 0),
+                  transfer: pt.transfer + (payMethod === 'TRANSFER' ? amount : 0),
+                  count: pt.count + 1,
+                }
+              : pt
+          )
+          return {
+            ...summary,
+            points: nextPoints,
+            currentTotal: summary.currentTotal + amount,
+            cashTotal: summary.cashTotal + (payMethod === 'CASH' ? amount : 0),
+            transferTotal: summary.transferTotal + (payMethod === 'TRANSFER' ? amount : 0),
+            confirmedCount: summary.confirmedCount + 1,
+          }
+        }
+        const nextAnalytics: FinanceAnalyticsPayload = {
+          daily: bumpLastPoint(financeAnalytics.daily),
+          weekly: bumpLastPoint(financeAnalytics.weekly),
+          monthly: bumpLastPoint(financeAnalytics.monthly),
+        }
+        setFinanceAnalytics(nextAnalytics)
+        setDemoAnalyticsByScenario((prev) =>
+          prev ? { ...prev, [demoScenario]: nextAnalytics } : prev
+        )
+      }
+
+      toast.success('Pembayaran berhasil dikonfirmasi · Kwitansi siap dicetak (Simulasi)')
+      pushDemoAudit(
+        'CONFIRM_TRANSACTION',
+        `Konfirmasi pembayaran ${payMethod === 'CASH' ? 'Tunai' : 'Transfer'} ${formatRupiah(amount)} untuk ${paymentTarget.patient.name}.`
+      )
+      setPaymentTarget(null)
+      setFinanceTab('confirmed')
+      return
+    }
+
     setPaying(true)
     try {
       const body = new FormData()
@@ -665,6 +998,7 @@ export default function AdminDashboardPage() {
       toast.success('Pembayaran berhasil dikonfirmasi')
       setPaymentTarget(null)
       fetchTransactions()
+      fetchFinanceAnalytics()
     } catch {
       toast.error('Gagal mengonfirmasi pembayaran')
     } finally {
@@ -674,6 +1008,7 @@ export default function AdminDashboardPage() {
 
   /* -------------------------------------------------------------------- AUDIT */
   const loadAudit = useCallback(async () => {
+    if (isDemo) return
     setAuditLoading(true)
     try {
       const params = new URLSearchParams()
@@ -694,13 +1029,20 @@ export default function AdminDashboardPage() {
     } finally {
       setAuditLoading(false)
     }
-  }, [auditFrom, auditTo, auditAction, handleUnauthorized])
+  }, [isDemo, auditFrom, auditTo, auditAction, handleUnauthorized])
 
   useEffect(() => {
+    if (!authChecked || isDemo) return
     if (activeTab === 'audit') loadAudit()
-  }, [activeTab, loadAudit, auditNonce])
+  }, [authChecked, isDemo, activeTab, loadAudit, auditNonce])
 
   const filteredAudit = auditLogs.filter((log) => {
+    if (isDemo) {
+      if (auditAction !== 'ALL' && log.action !== auditAction) return false
+      const logYmd = log.timestamp.slice(0, 10)
+      if (auditFrom && logYmd < auditFrom) return false
+      if (auditTo && logYmd > auditTo) return false
+    }
     const term = auditAdmin.trim().toLowerCase()
     if (!term) return true
     return (
@@ -712,6 +1054,7 @@ export default function AdminDashboardPage() {
 
   /* ----------------------------------------------------------------- SETTINGS */
   const fetchStorage = useCallback(async () => {
+    if (isDemo) return
     setStorageError(false)
     setStorageLoading(true)
     try {
@@ -736,20 +1079,27 @@ export default function AdminDashboardPage() {
     } finally {
       setStorageLoading(false)
     }
-  }, [handleUnauthorized])
+  }, [isDemo, handleUnauthorized])
 
   useEffect(() => {
+    if (!authChecked || isDemo) return
     fetchStorage()
-  }, [fetchStorage])
+  }, [authChecked, isDemo, fetchStorage])
 
   const savePreferences = async () => {
-    setSavingPrefs(true)
     const hidden: string[] = []
     if (!draftPrefs.antrian) hidden.push('Queue')
     if (!draftPrefs.emr) hidden.push('EMR')
     if (!draftPrefs.keuangan) hidden.push('Finance')
     if (!draftPrefs.audit) hidden.push('AuditLog')
 
+    if (isDemo) {
+      setHiddenMenus(hidden)
+      toast.success('Preferensi navigasi menu diperbarui (Simulasi)')
+      return
+    }
+
+    setSavingPrefs(true)
     try {
       const res = await fetch('/api/preferences', {
         method: 'POST',
@@ -772,6 +1122,10 @@ export default function AdminDashboardPage() {
   }
 
   const downloadZip = async () => {
+    if (isDemo) {
+      toast.info('Di mode demo, unduh arsip ZIP hanya simulasi dan tidak mengakses data asli.')
+      return
+    }
     setZipBusy(true)
     try {
       const res = await fetch('/api/backup/local')
@@ -795,6 +1149,13 @@ export default function AdminDashboardPage() {
   }
 
   const toggleDemoPortal = async (next: boolean) => {
+    if (isDemo) {
+      setDemoPortalEnabled(next)
+      toast.success(
+        next ? 'Pratinjau Demo PWA diaktifkan (Simulasi)' : 'Pratinjau Demo PWA disembunyikan (Simulasi)'
+      )
+      return
+    }
     setSavingDemoToggle(true)
     try {
       const res = await fetch('/api/clinic/status', {
@@ -823,6 +1184,10 @@ export default function AdminDashboardPage() {
   }
 
   const uploadCloudBackup = async () => {
+    if (isDemo) {
+      toast.success('Simulasi backup ke Google Drive selesai (tidak mengubah Drive asli)')
+      return
+    }
     setCloudBackupBusy(true)
     try {
       const res = await fetch('/api/backup/cloud', { method: 'POST' })
@@ -846,6 +1211,10 @@ export default function AdminDashboardPage() {
   }
 
   const disconnectDrive = () => {
+    if (isDemo) {
+      toast.info('Di mode demo, koneksi Google Drive hanya simulasi.')
+      return
+    }
     setDangerConfirm({
       title: 'Putuskan Google Drive?',
       message:
@@ -876,6 +1245,10 @@ export default function AdminDashboardPage() {
   }
 
   const submitRestore = async () => {
+    if (isDemo) {
+      setRestoreStatus('Mode demo terisolasi — pemulihan database dinonaktifkan agar data asli aman.')
+      return
+    }
     if (!restoreFile) {
       setRestoreStatus('Pilih file backup (.zip) terlebih dahulu.')
       return
@@ -920,139 +1293,212 @@ export default function AdminDashboardPage() {
       onUpdateClinicStatus={updateClinicStatus}
       activeOperator={activeOperator}
       adminUsername={adminUsername}
+      isDemo={isDemo}
       onSwitchOperator={switchOperator}
       onLogout={handleLogout}
     >
-      <div key={activeTab} className="relative z-10 adm-panel-shift space-y-6">
-          {/* ============================================================ ANTRIAN */}
-          {activeTab === 'antrian' && (
-            <QueueWorkspace
-              activeOperator={activeOperator}
-              clinicOpen={clinicOpen}
-              queues={queues}
-              visibleQueues={visibleQueues}
-              publicStats={publicStats}
-              loadingQueues={loadingQueues}
-              queueError={queueError}
-              queueSearch={queueSearch}
-              onSearchChange={setQueueSearch}
-              onOpenRegistration={(mode) => {
-                setRegError('')
-                setRegType(mode)
-              }}
-              onRetryFetch={() => fetchQueues()}
-              onCallQueue={callQueue}
-              onCompleteQueue={completeQueue}
-              onOpenEmr={openEmrForQueue}
-              onOpenTicket={setTicket}
-            />
-          )}
+      <div key={activeTab} className="relative z-10 adm-panel-shift space-y-5 sm:space-y-6">
+        {/* Calm Isolated Demo Banner (Only visible for demo account) */}
+        {isDemo && (
+          <div className="adm-card rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-[var(--adm-accent)]/30 bg-[var(--adm-accent-soft)]/55">
+            <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+              <Sparkles
+                className="w-4 h-4 text-[var(--adm-accent)] shrink-0 mt-0.5 sm:mt-0"
+                strokeWidth={2}
+              />
+              <p className="text-xs leading-relaxed text-[var(--adm-text)]">
+                <strong className="font-semibold">Mode Demo Admin (Terisolasi)</strong> — Silakan
+                coba seluruh alur antrean, EMR, keuangan, dan kwitansi. Perubahan hanya bersifat
+                simulasi lokal &amp; otomatis kembali awal saat halaman di-refresh.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => hydrateDemoSandbox(true)}
+              className="inline-flex h-8 items-center gap-1.5 px-3 rounded-xl bg-[var(--adm-elevated)] border border-[var(--adm-hairline)] hover:border-[var(--adm-accent)] text-xs font-semibold text-[var(--adm-text)] transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
+            >
+              <RotateCcw className="w-3.5 h-3.5 text-[var(--adm-accent)]" />
+              <span>Reset Simulasi</span>
+            </button>
+          </div>
+        )}
 
-          {/* ================================================================= EMR */}
-          {activeTab === 'emr' && (
-            <EmrWorkspace
-              key={emrSeed ? `emr-${emrSeed.nonce}` : 'emr-list'}
-              theme={theme}
-              queues={queues}
-              initialPatient={emrSeed?.patient}
-              initialQueueId={emrSeed?.queueId}
-              activeOperator={activeOperator}
-              onSaved={() => {
+        {/* ============================================================ ANTRIAN */}
+        {activeTab === 'antrian' && (
+          <QueueWorkspace
+            activeOperator={activeOperator}
+            clinicOpen={clinicOpen}
+            queues={queues}
+            visibleQueues={visibleQueues}
+            publicStats={publicStats}
+            loadingQueues={loadingQueues}
+            queueError={queueError}
+            queueSearch={queueSearch}
+            onSearchChange={setQueueSearch}
+            onOpenRegistration={(mode) => {
+              setRegError('')
+              setRegType(mode)
+            }}
+            onRetryFetch={() => fetchQueues()}
+            onCallQueue={callQueue}
+            onCompleteQueue={completeQueue}
+            onOpenEmr={openEmrForQueue}
+            onOpenTicket={setTicket}
+          />
+        )}
+
+        {/* ================================================================= EMR */}
+        {activeTab === 'emr' && (
+          <EmrWorkspace
+            key={emrSeed ? `emr-${emrSeed.nonce}` : 'emr-list'}
+            theme={theme}
+            queues={queues}
+            initialPatient={emrSeed?.patient}
+            initialQueueId={emrSeed?.queueId}
+            activeOperator={activeOperator}
+            demoMode={isDemo}
+            demoPatients={isDemo ? demoPatients : undefined}
+            demoVisitsByPatient={isDemo ? demoVisitsByPatient : undefined}
+            onDemoSaveVisit={
+              isDemo
+                ? (patientId, visit, isEdit) => {
+                    setDemoVisitsByPatient((prev) => {
+                      const current = prev[patientId] || []
+                      const nextList = isEdit
+                        ? current.map((v) => (v.id === visit.id ? visit : v))
+                        : [visit, ...current]
+                      return { ...prev, [patientId]: nextList }
+                    })
+                    const patientName =
+                      demoPatients.find((p) => p.id === patientId)?.name || 'Pasien'
+                    pushDemoAudit(
+                      isEdit ? 'UPDATE_EMR' : 'CREATE_EMR',
+                      `${isEdit ? 'Memperbarui' : 'Menyimpan'} rekam medis untuk ${patientName} (${visit.tindakan}).`
+                    )
+                  }
+                : undefined
+            }
+            onSaved={() => {
+              if (!isDemo) {
                 fetchQueues(true)
                 setAuditNonce((value) => value + 1)
-              }}
-              onUnauthorized={handleUnauthorized}
-            />
-          )}
+              }
+            }}
+            onUnauthorized={handleUnauthorized}
+          />
+        )}
 
-          {/* ============================================================= KEUANGAN */}
-          {activeTab === 'keuangan' && (
-            <FinanceWorkspace
-              subView={financeSubView}
-              onSetSubView={setFinanceSubView}
-              financeTab={financeTab}
-              onSetFinanceTab={setFinanceTab}
-              financeLoading={financeLoading}
-              transactions={transactions}
-              pendingTrx={pendingTrx}
-              confirmedTrx={confirmedTrx}
-              confirmedRevenue={confirmedRevenue}
-              pendingRevenue={pendingRevenue}
-              systemTotal={systemTotal}
-              cashSystemTotal={cashSystemTotal}
-              digitalSystemTotal={digitalSystemTotal}
-              physicalCash={physicalCash}
-              onChangePhysicalCash={setPhysicalCash}
-              reconcileNotes={reconcileNotes}
-              onChangeReconcileNotes={setReconcileNotes}
-              variance={variance}
-              reconcileHistory={reconcileHistory}
-              onRefresh={() => fetchTransactions()}
-              onOpenReconcile={openReconcile}
-              onOpenPayment={openPayment}
-              onRequestReconcile={requestReconcile}
-            />
-          )}
+        {/* ============================================================= KEUANGAN */}
+        {activeTab === 'keuangan' && (
+          <FinanceWorkspace
+            subView={financeSubView}
+            onSetSubView={setFinanceSubView}
+            financeTab={financeTab}
+            onSetFinanceTab={setFinanceTab}
+            financeLoading={financeLoading}
+            analytics={financeAnalytics}
+            analyticsLoading={analyticsLoading}
+            isDemo={isDemo}
+            demoScenario={demoScenario}
+            onChangeDemoScenario={handleChangeDemoScenario}
+            transactions={transactions}
+            pendingTrx={pendingTrx}
+            confirmedTrx={confirmedTrx}
+            confirmedRevenue={confirmedRevenue}
+            pendingRevenue={pendingRevenue}
+            systemTotal={systemTotal}
+            cashSystemTotal={cashSystemTotal}
+            digitalSystemTotal={digitalSystemTotal}
+            physicalCash={physicalCash}
+            onChangePhysicalCash={setPhysicalCash}
+            reconcileNotes={reconcileNotes}
+            onChangeReconcileNotes={setReconcileNotes}
+            variance={variance}
+            reconcileHistory={reconcileHistory}
+            onRefresh={() => {
+              if (isDemo) {
+                toast.success('Data keuangan simulasi sudah terbaru')
+              } else {
+                fetchTransactions()
+                fetchFinanceAnalytics()
+              }
+            }}
+            onOpenReconcile={openReconcile}
+            onOpenPayment={openPayment}
+            onOpenInvoice={setInvoiceTarget}
+            onRequestReconcile={requestReconcile}
+          />
+        )}
 
-          {/* =============================================================== AUDIT */}
-          {activeTab === 'audit' && (
-            <AuditLogWorkspace
-              logs={filteredAudit}
-              loading={auditLoading}
-              auditFrom={auditFrom}
-              auditTo={auditTo}
-              auditAction={auditAction}
-              auditAdmin={auditAdmin}
-              actionOptions={AUDIT_ACTIONS}
-              actionLabels={AUDIT_ACTION_LABELS}
-              onChangeFrom={setAuditFrom}
-              onChangeTo={setAuditTo}
-              onChangeAction={setAuditAction}
-              onChangeAdmin={setAuditAdmin}
-              onRefresh={loadAudit}
-            />
-          )}
+        {/* =============================================================== AUDIT */}
+        {activeTab === 'audit' && (
+          <AuditLogWorkspace
+            logs={filteredAudit}
+            loading={auditLoading}
+            auditFrom={auditFrom}
+            auditTo={auditTo}
+            auditAction={auditAction}
+            auditAdmin={auditAdmin}
+            actionOptions={AUDIT_ACTIONS}
+            actionLabels={AUDIT_ACTION_LABELS}
+            onChangeFrom={setAuditFrom}
+            onChangeTo={setAuditTo}
+            onChangeAction={setAuditAction}
+            onChangeAdmin={setAuditAdmin}
+            onRefresh={() => {
+              if (isDemo) toast.success('Audit log simulasi sudah terbaru')
+              else loadAudit()
+            }}
+          />
+        )}
 
-          {/* =========================================================== PENGATURAN */}
-          {activeTab === 'pengaturan' && (
-            <SettingsWorkspace
-              draftPrefs={draftPrefs}
-              onChangeDraftPrefs={setDraftPrefs}
-              savingPrefs={savingPrefs}
-              onSavePreferences={savePreferences}
-              driveStorage={driveStorage}
-              storageError={storageError}
-              storageLoading={storageLoading}
-              onRefreshStorage={fetchStorage}
-              zipBusy={zipBusy}
-              onDownloadZip={downloadZip}
-              cloudBackupBusy={cloudBackupBusy}
-              onUploadCloudBackup={uploadCloudBackup}
-              gdriveConnected={gdriveConnected}
-              onDisconnectDrive={disconnectDrive}
-              onConnectDrive={() => {
-                window.location.href = '/api/backup/google-auth'
-              }}
-              demoPortalEnabled={demoPortalEnabled}
-              savingDemoToggle={savingDemoToggle}
-              onToggleDemoPortal={toggleDemoPortal}
-              restoreOpen={restoreOpen}
-              restoreCode={restoreCode}
-              restoreFile={restoreFile}
-              restoreStatus={restoreStatus}
-              restoring={restoring}
-              onOpenRestore={() => {
-                setRestoreCode('')
-                setRestoreFile(null)
-                setRestoreStatus('')
-                setRestoreOpen(true)
-              }}
-              onCloseRestore={() => setRestoreOpen(false)}
-              onChangeRestoreCode={setRestoreCode}
-              onChangeRestoreFile={setRestoreFile}
-              onSubmitRestore={submitRestore}
-            />
-          )}
+        {/* =========================================================== PENGATURAN */}
+        {activeTab === 'pengaturan' && (
+          <SettingsWorkspace
+            draftPrefs={draftPrefs}
+            onChangeDraftPrefs={setDraftPrefs}
+            savingPrefs={savingPrefs}
+            onSavePreferences={savePreferences}
+            driveStorage={driveStorage}
+            storageError={storageError}
+            storageLoading={storageLoading}
+            onRefreshStorage={() => {
+              if (isDemo) toast.success('Kuota Google Drive simulasi sudah terbaru')
+              else fetchStorage()
+            }}
+            zipBusy={zipBusy}
+            onDownloadZip={downloadZip}
+            cloudBackupBusy={cloudBackupBusy}
+            onUploadCloudBackup={uploadCloudBackup}
+            gdriveConnected={gdriveConnected}
+            onDisconnectDrive={disconnectDrive}
+            onConnectDrive={() => {
+              if (isDemo) {
+                toast.info('Di mode demo, Google Drive sudah terhubung dalam mode simulasi.')
+                return
+              }
+              window.location.href = '/api/backup/google-auth'
+            }}
+            demoPortalEnabled={demoPortalEnabled}
+            savingDemoToggle={savingDemoToggle}
+            onToggleDemoPortal={toggleDemoPortal}
+            restoreOpen={restoreOpen}
+            restoreCode={restoreCode}
+            restoreFile={restoreFile}
+            restoreStatus={restoreStatus}
+            restoring={restoring}
+            onOpenRestore={() => {
+              setRestoreCode('')
+              setRestoreFile(null)
+              setRestoreStatus('')
+              setRestoreOpen(true)
+            }}
+            onCloseRestore={() => setRestoreOpen(false)}
+            onChangeRestoreCode={setRestoreCode}
+            onChangeRestoreFile={setRestoreFile}
+            onSubmitRestore={submitRestore}
+          />
+        )}
       </div>
 
       {/* ==================================== REGISTRATION & TICKET MODALS */}
@@ -1080,18 +1526,21 @@ export default function AdminDashboardPage() {
         }}
       />
 
-      {/* ==================================== PAYMENT & RECONCILE MODALS */}
+      {/* ==================================== PAYMENT, INVOICE & RECONCILE MODALS */}
       <FinanceModals
         paymentTarget={paymentTarget}
         payAmount={payAmount}
         payMethod={payMethod}
         payProof={payProof}
         paying={paying}
+        isDemo={isDemo}
         onClosePayment={() => setPaymentTarget(null)}
         onChangePayAmount={setPayAmount}
         onChangePayMethod={setPayMethod}
         onChangePayProof={setPayProof}
         onSubmitPayment={submitPayment}
+        invoiceTarget={invoiceTarget}
+        onCloseInvoice={() => setInvoiceTarget(null)}
         reconcileConfirmOpen={reconcileConfirmOpen}
         physicalTotal={physicalTotal}
         variance={variance}

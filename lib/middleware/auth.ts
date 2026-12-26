@@ -27,8 +27,15 @@ function parseCookies(cookieHeader: string): Record<string, string> {
 }
 
 export async function verifyAdminToken(
-  request: Request
-): Promise<{ valid: boolean; error?: string; status?: number; username?: string }> {
+  request: Request,
+  options?: { allowDemo?: boolean }
+): Promise<{
+  valid: boolean
+  error?: string
+  status?: number
+  username?: string
+  isDemo?: boolean
+}> {
   const jwtSecret = process.env.JWT_SECRET
   if (!jwtSecret) {
     console.error('[verifyAdminToken] JWT_SECRET belum dikonfigurasi')
@@ -48,6 +55,16 @@ export async function verifyAdminToken(
     if (!isAdminTokenPayload(decoded)) {
       return { valid: false, error: 'Forbidden', status: 403 }
     }
+    if (decoded.isDemo) {
+      if (!options?.allowDemo) {
+        return {
+          valid: false,
+          error: 'Mode demo bersifat simulasi dan terisolasi dari data klinik asli.',
+          status: 403,
+        }
+      }
+      return { valid: true, username: decoded.username, isDemo: true }
+    }
     const sessionStatus = await checkAdminSessionVersion(
       decoded.username,
       decoded.sessionVersion
@@ -62,7 +79,7 @@ export async function verifyAdminToken(
     if (sessionStatus !== 'valid') {
       return { valid: false, error: 'Session revoked or expired', status: 401 }
     }
-    return { valid: true, username: decoded.username }
+    return { valid: true, username: decoded.username, isDemo: false }
   } catch (error) {
     console.error(
       '[verifyAdminToken] JWT verification error:',

@@ -12,6 +12,8 @@ import {
   ADMIN_SESSION_MAX_AGE,
   DEFAULT_ADMIN_USERNAME,
   isVaultTokenPayload,
+  resolveAdminDemoPasswordHash,
+  resolveAdminDemoUsername,
 } from '@/lib/admin-auth'
 import { getOrInitAdminSessionVersion } from '@/lib/admin-session'
 import {
@@ -172,6 +174,54 @@ export async function POST(request: Request) {
       userLimit,
       `Too many attempts. Try again in ${userLimit.retryAfterSeconds} seconds.`
     )
+  }
+
+  // Dedicated isolated Admin Demo sandbox login (bcrypt-hashed, zero DB writes).
+  const demoUsername = resolveAdminDemoUsername()
+  if (username.toLowerCase() === demoUsername.toLowerCase()) {
+    const isValidDemoPassword = await bcrypt.compare(
+      password,
+      resolveAdminDemoPasswordHash()
+    )
+    if (!isValidDemoPassword) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid username or password' },
+        { status: 401, headers: NO_STORE_HEADERS }
+      )
+    }
+
+    const demoToken = jwt.sign(
+      {
+        username: demoUsername,
+        role: 'admin',
+        authLevel: ADMIN_AUTH_LEVEL,
+        sessionVersion: 0,
+        isDemo: true,
+      },
+      jwtSecret,
+      { expiresIn: ADMIN_SESSION_EXPIRES_IN, algorithm: 'HS256' }
+    )
+
+    const demoResponse = NextResponse.json(
+      {
+        success: true,
+        message: 'Login mode demo berhasil',
+        redirectTo: '/admin/dashboard',
+        isDemo: true,
+      },
+      { headers: NO_STORE_HEADERS }
+    )
+
+    demoResponse.cookies.set('token', demoToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: ADMIN_SESSION_MAX_AGE,
+      path: '/',
+    })
+    demoResponse.cookies.delete('admin_code_verified')
+
+    return demoResponse
   }
 
   if (!resolveAdminUsernames().includes(username)) {

@@ -33,6 +33,7 @@ interface AdminSidebarShellProps<T extends string> {
   onUpdateClinicStatus: (open: boolean) => void
   activeOperator: string
   adminUsername: string
+  isDemo?: boolean
   onSwitchOperator: () => void
   onLogout: () => void
   children: React.ReactNode
@@ -91,6 +92,7 @@ export default function AdminSidebar<T extends string>({
   onUpdateClinicStatus,
   activeOperator,
   adminUsername,
+  isDemo = false,
   onSwitchOperator,
   onLogout,
   children,
@@ -355,6 +357,12 @@ export default function AdminSidebar<T extends string>({
 
             {/* Right: Quiet Date Context (Desktop), Compact Status Indicator (Mobile) & Theme Toggle */}
             <div className="flex items-center gap-2.5 shrink-0">
+              {isDemo && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--adm-accent-soft)] border border-[var(--adm-accent)]/25 text-[11px] font-semibold text-[var(--adm-accent)] whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--adm-accent)]" />
+                  <span>Mode Demo</span>
+                </span>
+              )}
               {todayLabel && (
                 <div className="hidden lg:inline-flex items-center gap-1.5 text-xs text-[var(--adm-text-muted)] tabular-nums select-none">
                   <Calendar

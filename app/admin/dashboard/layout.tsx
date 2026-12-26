@@ -18,10 +18,9 @@ export default async function AdminDashboardLayout({
     try {
       const decoded = verifyJWT(token)
       if (isAdminTokenPayload(decoded)) {
-        hasFullAdminSession = await isAdminSessionVersionValid(
-          decoded.username,
-          decoded.sessionVersion
-        )
+        hasFullAdminSession = decoded.isDemo
+          ? true
+          : await isAdminSessionVersionValid(decoded.username, decoded.sessionVersion)
       }
     } catch {
       hasFullAdminSession = false

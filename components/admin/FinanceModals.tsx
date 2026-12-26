@@ -1,7 +1,17 @@
 'use client'
 
 import { useState } from 'react'
-import { Banknote, CreditCard, Loader2, Upload, Wallet, X } from 'lucide-react'
+import {
+  Banknote,
+  CheckCircle2,
+  CreditCard,
+  FileText,
+  Loader2,
+  Printer,
+  Upload,
+  Wallet,
+  X,
+} from 'lucide-react'
 import AdminModal from '@/components/admin/AdminModal'
 import { formatQueueNumber, formatRupiah } from '@/lib/ui-theme'
 import type { TransactionItem } from '@/lib/dashboard-types'
@@ -12,11 +22,14 @@ interface FinanceModalsProps {
   payMethod: 'CASH' | 'TRANSFER'
   payProof: File | null
   paying: boolean
+  isDemo?: boolean
   onClosePayment: () => void
   onChangePayAmount: (digits: string) => void
   onChangePayMethod: (method: 'CASH' | 'TRANSFER') => void
   onChangePayProof: (file: File | null) => void
   onSubmitPayment: (e: React.FormEvent) => void
+  invoiceTarget: TransactionItem | null
+  onCloseInvoice: () => void
   reconcileConfirmOpen: boolean
   physicalTotal: number
   variance: number
@@ -34,17 +47,206 @@ function formatPlainNumber(digits: string) {
   return Number.isNaN(numeric) ? '0' : numeric.toLocaleString('id-ID')
 }
 
+function formatInvoiceNumber(trx: TransactionItem): string {
+  const d = new Date(trx.confirmedAt || trx.createdAt)
+  const year = Number.isNaN(d.getTime()) ? new Date().getFullYear() : d.getFullYear()
+  return `INV-${year}-${String(trx.id).padStart(4, '0')}`
+}
+
+function formatInvoiceDate(value: string | null | undefined): string {
+  if (!value) return '—'
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return '—'
+  return d.toLocaleString('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+function printInvoiceDocument(trx: TransactionItem) {
+  const win = window.open('', '_blank', 'width=720,height=860')
+  if (!win) {
+    window.print()
+    return
+  }
+  const invNo = formatInvoiceNumber(trx)
+  const queueNo = formatQueueNumber(trx.queue.queueNumber)
+  const methodLabel =
+    trx.paymentMethod === 'CASH'
+      ? 'Tunai'
+      : trx.paymentMethod === 'TRANSFER'
+        ? 'Digital / Transfer'
+        : '—'
+  const procedure = trx.queue.procedure || 'Layanan Perawatan Gigi'
+  const dateLabel = formatInvoiceDate(trx.confirmedAt || trx.createdAt)
+  const amountLabel = formatRupiah(trx.amount)
+
+  win.document.write(`<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>Kwitansi ${escapeHtml(invNo)} — Salsabila Dental Clinic</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px;
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #111318;
+      background: #ffffff;
+    }
+    .sheet {
+      max-width: 600px;
+      margin: 0 auto;
+      border: 1px solid #e4e5e9;
+      border-radius: 16px;
+      padding: 32px;
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 1px solid #e4e5e9;
+      padding-bottom: 18px;
+      margin-bottom: 20px;
+    }
+    .brand { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand span { color: #b86b77; }
+    .sub { font-size: 12px; color: #5c606a; margin-top: 4px; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #a7f3d0;
+    }
+    .inv-no { font-family: ui-monospace, monospace; font-size: 12px; color: #5c606a; margin-top: 6px; text-align: right; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px 24px;
+      margin-bottom: 20px;
+      font-size: 13px;
+    }
+    .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #717684; }
+    .val { font-weight: 600; margin-top: 3px; }
+    .item-box {
+      border: 1px solid #e4e5e9;
+      border-radius: 12px;
+      padding: 16px;
+      background: #f9fafb;
+      margin-bottom: 20px;
+    }
+    .row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-size: 13px; }
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px dashed #d1d5db;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .foot {
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px solid #e4e5e9;
+      font-size: 11px;
+      color: #717684;
+      display: flex;
+      justify-content: space-between;
+    }
+    @media print {
+      body { padding: 0; }
+      .sheet { border: none; max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="top">
+      <div>
+        <div class="brand">Salsa <span>Dental</span></div>
+        <div class="sub">Salsabila Dental Clinic · Kwitansi Pembayaran Resmi</div>
+      </div>
+      <div>
+        <div style="text-align:right;"><span class="badge">LUNAS</span></div>
+        <div class="inv-no">${escapeHtml(invNo)}</div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="label">Nama Pasien</div>
+        <div class="val">${escapeHtml(trx.patient.name)}</div>
+      </div>
+      <div>
+        <div class="label">Nomor Antrean / RM</div>
+        <div class="val">${escapeHtml(queueNo)}${trx.patient.noRm ? ` · ${escapeHtml(trx.patient.noRm)}` : ''}</div>
+      </div>
+      <div>
+        <div class="label">Tanggal Pembayaran</div>
+        <div class="val">${escapeHtml(dateLabel)} WIB</div>
+      </div>
+      <div>
+        <div class="label">Metode Pembayaran</div>
+        <div class="val">${escapeHtml(methodLabel)}</div>
+      </div>
+    </div>
+
+    <div class="item-box">
+      <div class="row">
+        <span>${escapeHtml(procedure)}</span>
+        <strong>${escapeHtml(amountLabel)}</strong>
+      </div>
+      <div class="total-row">
+        <span>Total Dibayar</span>
+        <span>${escapeHtml(amountLabel)}</span>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span>Terima kasih telah mempercayakan kesehatan gigi Anda kepada Salsabila Dental Clinic.</span>
+      <span>Dicetak otomatis oleh sistem CRM</span>
+    </div>
+  </div>
+  <script>window.onload = function(){ window.focus(); window.print(); };</script>
+</body>
+</html>`)
+  win.document.close()
+}
+
 export default function FinanceModals({
   paymentTarget,
   payAmount,
   payMethod,
   payProof,
   paying,
+  isDemo = false,
   onClosePayment,
   onChangePayAmount,
   onChangePayMethod,
   onChangePayProof,
   onSubmitPayment,
+  invoiceTarget,
+  onCloseInvoice,
   reconcileConfirmOpen,
   physicalTotal,
   variance,
@@ -67,7 +269,7 @@ export default function FinanceModals({
       setValidationError('Jumlah pembayaran harus lebih dari Rp 0.')
       return
     }
-    if (payMethod === 'TRANSFER' && !payProof) {
+    if (!isDemo && payMethod === 'TRANSFER' && !payProof) {
       e.preventDefault()
       setValidationError('Unggah bukti transfer terlebih dahulu.')
       return
@@ -188,7 +390,12 @@ export default function FinanceModals({
                 htmlFor="pay-proof"
                 className="block text-xs font-semibold text-[var(--adm-text)]"
               >
-                Bukti Transfer <span className="text-[var(--adm-accent)]">*</span>
+                Bukti Transfer {!isDemo && <span className="text-[var(--adm-accent)]">*</span>}
+                {isDemo && (
+                  <span className="ml-1 font-normal text-[var(--adm-text-subtle)]">
+                    (opsional di mode demo)
+                  </span>
+                )}
               </label>
               <label className="adm-recessed flex items-center justify-between gap-3 h-11 px-4 rounded-xl border-dashed !border-[var(--adm-hairline)] hover:!border-[var(--adm-accent)] text-xs cursor-pointer transition-colors">
                 <span className="inline-flex items-center gap-2 min-w-0">
@@ -232,6 +439,124 @@ export default function FinanceModals({
             <span>{paying ? 'Memproses...' : 'Konfirmasi Pembayaran'}</span>
           </button>
         </form>
+      </AdminModal>
+
+      {/* ================================================= INVOICE / KWITANSI */}
+      <AdminModal
+        open={Boolean(invoiceTarget)}
+        onClose={onCloseInvoice}
+        className="max-w-lg p-6 sm:p-7"
+        labelledBy="invoice-title"
+      >
+        {invoiceTarget && (
+          <div className="space-y-5">
+            <div className="flex items-start justify-between gap-4 pb-4 border-b border-[var(--adm-hairline)]">
+              <div className="min-w-0">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--adm-text-subtle)]">
+                  <FileText className="w-3.5 h-3.5 text-[var(--adm-accent)]" strokeWidth={2} />
+                  <span>Kwitansi Resmi Pembayaran</span>
+                </span>
+                <h3
+                  id="invoice-title"
+                  className="mt-1 text-lg font-bold tracking-[-0.02em] text-[var(--adm-text)]"
+                >
+                  Salsa <span className="text-[var(--adm-accent)]">Dental</span> Clinic
+                </h3>
+                <p className="mt-0.5 font-mono-tech text-xs tabular-nums text-[var(--adm-text-subtle)]">
+                  {formatInvoiceNumber(invoiceTarget)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onCloseInvoice}
+                aria-label="Tutup kwitansi"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] text-[var(--adm-text-muted)] hover:text-[var(--adm-text)] hover:border-[var(--adm-accent)] transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" strokeWidth={1.85} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="adm-recessed rounded-xl p-3 space-y-0.5">
+                <span className="text-[11px] text-[var(--adm-text-subtle)]">Nama Pasien</span>
+                <p className="font-semibold text-[var(--adm-text)] break-words">
+                  {invoiceTarget.patient.name}
+                </p>
+                {invoiceTarget.patient.noRm && (
+                  <p className="font-mono-tech text-[11px] text-[var(--adm-text-subtle)]">
+                    {invoiceTarget.patient.noRm}
+                  </p>
+                )}
+              </div>
+
+              <div className="adm-recessed rounded-xl p-3 space-y-0.5">
+                <span className="text-[11px] text-[var(--adm-text-subtle)]">Status &amp; Antrean</span>
+                <div className="flex items-center gap-1.5 pt-0.5">
+                  <span className="font-mono-tech font-bold text-[var(--adm-accent)]">
+                    {formatQueueNumber(invoiceTarget.queue.queueNumber)}
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-600/20 text-[10px] font-semibold">
+                    <CheckCircle2 className="w-3 h-3" />
+                    <span>Lunas</span>
+                  </span>
+                </div>
+                <p className="text-[11px] text-[var(--adm-text-subtle)]">
+                  {invoiceTarget.paymentMethod === 'CASH'
+                    ? 'Tunai'
+                    : invoiceTarget.paymentMethod === 'TRANSFER'
+                      ? 'Digital / Transfer'
+                      : '—'}
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[var(--adm-hairline)] bg-[var(--adm-recessed)]/50 p-4 space-y-3 text-xs">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-[11px] uppercase tracking-[0.05em] text-[var(--adm-text-subtle)]">
+                    Rincian Layanan
+                  </span>
+                  <p className="mt-0.5 font-semibold text-sm text-[var(--adm-text)]">
+                    {invoiceTarget.queue.procedure || 'Layanan Perawatan Gigi'}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[var(--adm-text-subtle)]">
+                    {formatInvoiceDate(invoiceTarget.confirmedAt || invoiceTarget.createdAt)} WIB
+                  </p>
+                </div>
+                <span className="font-semibold text-sm tabular-nums text-[var(--adm-text)] shrink-0">
+                  {formatRupiah(invoiceTarget.amount)}
+                </span>
+              </div>
+
+              <div className="pt-3 border-t border-dashed border-[var(--adm-hairline)] flex items-baseline justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--adm-text-muted)]">
+                  Total Dibayar
+                </span>
+                <span className="text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                  {formatRupiah(invoiceTarget.amount)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <button
+                type="button"
+                onClick={onCloseInvoice}
+                className="h-10 flex-1 px-4 rounded-xl bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] hover:border-[var(--adm-accent)] text-xs font-semibold text-[var(--adm-text)] transition-colors cursor-pointer"
+              >
+                Tutup
+              </button>
+              <button
+                type="button"
+                onClick={() => printInvoiceDocument(invoiceTarget)}
+                className="h-10 flex-1 px-4 rounded-xl bg-[var(--adm-accent)] hover:bg-[var(--adm-accent-hover)] text-white dark:text-[#0E0F12] text-xs font-semibold transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Cetak / Simpan PDF</span>
+              </button>
+            </div>
+          </div>
+        )}
       </AdminModal>
 
       {/* =========================================== RECONCILE CONFIRM MODAL */}

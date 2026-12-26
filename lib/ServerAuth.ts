@@ -58,8 +58,15 @@ function parseCookies(cookieHeader: string): Record<string, string> {
  * logout langsung ditolak.
  */
 export async function verifyAdminToken(
-  request: Request
-): Promise<{ valid: boolean; error?: string; status?: number; username?: string }> {
+  request: Request,
+  options?: { allowDemo?: boolean }
+): Promise<{
+  valid: boolean
+  error?: string
+  status?: number
+  username?: string
+  isDemo?: boolean
+}> {
   const jwtSecret = process.env.JWT_SECRET
   if (!jwtSecret) {
     return { valid: false, error: 'Server configuration error', status: 503 }
@@ -73,6 +80,16 @@ export async function verifyAdminToken(
     const decoded = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] })
     if (!isAdminTokenPayload(decoded)) {
       return { valid: false, error: 'Forbidden', status: 403 }
+    }
+    if (decoded.isDemo) {
+      if (!options?.allowDemo) {
+        return {
+          valid: false,
+          error: 'Mode demo bersifat simulasi dan terisolasi dari data klinik asli.',
+          status: 403,
+        }
+      }
+      return { valid: true, username: decoded.username, isDemo: true }
     }
     const sessionStatus = await checkAdminSessionVersion(
       decoded.username,
@@ -88,7 +105,7 @@ export async function verifyAdminToken(
     if (sessionStatus !== 'valid') {
       return { valid: false, error: 'Session revoked or expired', status: 401 }
     }
-    return { valid: true, username: decoded.username }
+    return { valid: true, username: decoded.username, isDemo: false }
   } catch {
     return { valid: false, error: 'Invalid token', status: 401 }
   }

@@ -93,8 +93,13 @@ export async function GET(request: Request) {
       prisma.transaction.findMany({
         where,
         include: {
-          patient: { select: { name: true } },
-          queue: { select: { queueNumber: true } },
+          patient: { select: { name: true, noRm: true, phone: true } },
+          queue: {
+            select: {
+              queueNumber: true,
+              medicalVisits: { select: { tindakan: true } },
+            },
+          },
         },
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,
@@ -105,6 +110,10 @@ export async function GET(request: Request) {
 
     const sanitizedTransactions = transactions.map((tx) => ({
       ...tx,
+      queue: {
+        queueNumber: tx.queue.queueNumber,
+        procedure: tx.queue.medicalVisits?.tindakan ?? null,
+      },
       receiptUrl: toAdminReceiptProxyUrl(tx.id, tx.receiptUrl),
     }))
 

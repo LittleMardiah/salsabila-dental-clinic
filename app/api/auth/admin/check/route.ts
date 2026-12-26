@@ -28,9 +28,12 @@ import { verifyAdminToken } from '@/lib/ServerAuth'
  *         description: Token tidak valid atau tidak ada
  */
 export async function GET(request: Request) {
-  const auth = await verifyAdminToken(request)
+  const auth = await verifyAdminToken(request, { allowDemo: true })
   if (!auth.valid) {
     return NextResponse.json({ error: auth.error }, { status: auth.status || 401 })
   }
-  return NextResponse.json({ username: auth.username, role: 'admin' })
+  return NextResponse.json(
+    { username: auth.username, role: 'admin', isDemo: Boolean(auth.isDemo) },
+    { headers: { 'Cache-Control': 'no-store' } }
+  )
 }

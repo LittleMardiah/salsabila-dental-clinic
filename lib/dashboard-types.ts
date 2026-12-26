@@ -58,8 +58,39 @@ export type TransactionItem = {
   receiptUrl: string | null
   createdAt: string
   confirmedAt: string | null
-  patient: { name: string }
-  queue: { queueNumber: number }
+  patient: { name: string; noRm?: string | null; phone?: string | null }
+  queue: { queueNumber: number; procedure?: string | null }
+}
+
+export type FinancePeriod = 'daily' | 'weekly' | 'monthly'
+export type FinanceDemoScenario = 'growth' | 'steady' | 'slow'
+
+export type FinanceSeriesPoint = {
+  key: string
+  label: string
+  sublabel: string
+  revenue: number
+  cash: number
+  transfer: number
+  count: number
+}
+
+export type FinancePeriodSummary = {
+  period: FinancePeriod
+  points: FinanceSeriesPoint[]
+  currentTotal: number
+  previousTotal: number
+  percentChange: number | null
+  comparisonLabel: string
+  cashTotal: number
+  transferTotal: number
+  confirmedCount: number
+}
+
+export type FinanceAnalyticsPayload = {
+  daily: FinancePeriodSummary
+  weekly: FinancePeriodSummary
+  monthly: FinancePeriodSummary
 }
 
 export type AuditEntry = {

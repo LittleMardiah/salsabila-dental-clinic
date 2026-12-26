@@ -62,6 +62,17 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/admin/login', request.url))
   }
 
+  // Strictly isolate the Admin Demo sandbox from real clinic API endpoints.
+  if (payload.isDemo && pathname.startsWith('/api/')) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'Mode demo bersifat simulasi dan terisolasi dari data klinik asli.',
+      },
+      { status: 403 }
+    )
+  }
+
   const response = NextResponse.next()
   response.headers.set('X-Admin-Username', payload.username)
   return response
