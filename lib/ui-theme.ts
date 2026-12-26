@@ -100,7 +100,8 @@ export function formatQueueNumber(num: number | string | null | undefined) {
    `catatanTambahan` behind a unique marker. It survives backups/restores and
    round-trips through the real EMR API without altering the database schema.
 ---------------------------------------------------------------------------- */
-export const ODONTO_MARKER = '\n\n[[ODONTOGRAM:v1]]'
+export const ODONTO_TAG = '[[ODONTOGRAM:v1]]'
+export const ODONTO_MARKER = `\n\n${ODONTO_TAG}`
 
 export type ToothMark = { color: string; label: string }
 export type TeethQuadrants = {
@@ -132,21 +133,22 @@ export const DEFAULT_LEGEND = [
 
 export function embedOdontogram(notes: string, payload: OdontogramPayload) {
   const clean = stripOdontogram(notes).trimEnd()
-  return `${clean}${ODONTO_MARKER}${JSON.stringify(payload)}`
+  const serialized = `${ODONTO_TAG}${JSON.stringify(payload)}`
+  return clean ? `${clean}\n\n${serialized}` : serialized
 }
 
 export function stripOdontogram(notes: string | null | undefined): string {
   if (!notes) return ''
-  const index = notes.indexOf(ODONTO_MARKER)
+  const index = notes.indexOf(ODONTO_TAG)
   return (index === -1 ? notes : notes.slice(0, index)).trim()
 }
 
 export function parseOdontogram(notes: string | null | undefined): OdontogramPayload | null {
   if (!notes) return null
-  const index = notes.indexOf(ODONTO_MARKER)
+  const index = notes.indexOf(ODONTO_TAG)
   if (index === -1) return null
   try {
-    const parsed = JSON.parse(notes.slice(index + ODONTO_MARKER.length))
+    const parsed = JSON.parse(notes.slice(index + ODONTO_TAG.length))
     if (!parsed || typeof parsed !== 'object') return null
     return {
       marks: parsed.marks && typeof parsed.marks === 'object' ? parsed.marks : {},

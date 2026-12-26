@@ -8,7 +8,7 @@ import PhotoLightbox, { type LightboxPhoto } from '@/components/admin/PhotoLight
 import { useDarkMode } from '@/components/ui/sanctuary'
 import FollowUpCard from '@/components/patient/FollowUpCard'
 import ToothChart from '@/components/patient/ToothChart'
-import { formatDateID } from '@/lib/ui-theme'
+import { formatDateID, stripOdontogram } from '@/lib/ui-theme'
 import type { PortalEmrResponse, PortalVisit } from '@/types/patient-portal'
 
 type LightboxState = { photos: LightboxPhoto[]; index: number }
@@ -146,7 +146,11 @@ export default function PasienRekamMedisPage() {
         </h2>
 
         <div className="space-y-3">
-          {visits.map((visit) => (
+          {visits.map((visit) => {
+            const cleanNotes = stripOdontogram(visit.catatanTambahan)
+            const toothFindings = Object.entries(visit.odontogram?.marks || {})
+
+            return (
             <article key={visit.id} className="pp-card space-y-3.5 rounded-[26px] p-5">
               <div>
                 <span className="font-mono-tech text-xs tabular-nums text-[var(--pp-accent)]">
@@ -165,8 +169,34 @@ export default function PasienRekamMedisPage() {
                 </div>
               ) : null}
 
-              {visit.catatanTambahan ? (
-                <p className="text-xs leading-relaxed text-[var(--pp-secondary)]">{visit.catatanTambahan}</p>
+              {toothFindings.length > 0 ? (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-medium text-[var(--pp-muted)]">
+                    Catatan Kondisi Gigi
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {toothFindings.map(([toothNo, mark]) => (
+                      <span
+                        key={toothNo}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--pp-hairline)] bg-[var(--pp-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--pp-text)]"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: mark.color || 'var(--pp-accent)' }}
+                        />
+                        <span className="font-mono-tech font-semibold tabular-nums">
+                          Gigi {toothNo}
+                        </span>
+                        <span className="text-[var(--pp-secondary)]">· {mark.label}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {cleanNotes ? (
+                <p className="text-xs leading-relaxed text-[var(--pp-secondary)]">{cleanNotes}</p>
               ) : null}
 
               <div className="rounded-xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] px-3 py-2 text-xs leading-relaxed text-[var(--pp-secondary)]">
@@ -210,7 +240,8 @@ export default function PasienRekamMedisPage() {
                 </div>
               ) : null}
             </article>
-          ))}
+            )
+          })}
         </div>
       </section>
       </div>
