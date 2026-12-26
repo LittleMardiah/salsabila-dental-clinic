@@ -1,13 +1,19 @@
 export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs'
 
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requirePatientSession } from '@/lib/portal-auth'
 import { getDriveClientForAdmin } from '@/lib/googleDrive'
-import { safeImageMimeType, secureImageHeaders } from '@/lib/secure-image'
+import {
+  detectImageMimeFromMagicBytes,
+  safeImageMimeType,
+  secureImageHeaders,
+} from '@/lib/secure-image'
 
 const PHOTO_ID_PATTERN = /^[1-9]\d{0,9}$/
 const DRIVE_FILE_ID_PATTERN = /^[A-Za-z0-9_-]{10,200}$/
+const MAX_PROXY_IMAGE_BYTES = 20 * 1024 * 1024
 
 /**
  * Patient-scoped photo proxy. The admin proxy (/api/drive/image/[fileId]) stays
@@ -54,18 +60,25 @@ export async function GET(request: Request, { params }: { params: { photoId: str
     const drive = await getDriveClientForAdmin(preference.adminId)
     const response = await drive.files.get(
       { fileId: photo.fileId, alt: 'media' },
-      { responseType: 'stream' }
+      { responseType: 'arraybuffer', maxContentLength: MAX_PROXY_IMAGE_BYTES }
     )
 
-    const contentType = safeImageMimeType(response.headers?.['content-type'])
+    const bytes = new Uint8Array(response.data as ArrayBuffer)
+    if (bytes.byteLength === 0 || bytes.byteLength > MAX_PROXY_IMAGE_BYTES) {
+      console.error('[portal photo proxy] ukuran file gambar tidak valid:', bytes.byteLength)
+      return NextResponse.json({ error: 'Foto gagal dimuat' }, { status: 502 })
+    }
+
+    const contentType =
+      detectImageMimeFromMagicBytes(bytes) ||
+      safeImageMimeType(response.headers?.['content-type'])
+
     if (!contentType) {
-      const stream = response.data as { destroy?: () => void } | undefined
-      stream?.destroy?.()
       console.error('[portal photo proxy] upstream mengembalikan tipe konten yang tidak diizinkan')
       return NextResponse.json({ error: 'Foto gagal dimuat' }, { status: 502 })
     }
 
-    return new NextResponse(response.data as never, {
+    return new NextResponse(Buffer.from(bytes), {
       headers: secureImageHeaders(contentType),
     })
   } catch (error) {

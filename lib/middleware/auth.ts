@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken'
 import { NextRequest } from 'next/server'
 import { isAdminTokenPayload } from '@/lib/admin-auth'
-import { isAdminSessionVersionValid } from '@/lib/admin-session'
+import { checkAdminSessionVersion } from '@/lib/admin-session'
 
 export type AdminPayload = {
   username: string
@@ -48,11 +48,18 @@ export async function verifyAdminToken(
     if (!isAdminTokenPayload(decoded)) {
       return { valid: false, error: 'Forbidden', status: 403 }
     }
-    const stillActive = await isAdminSessionVersionValid(
+    const sessionStatus = await checkAdminSessionVersion(
       decoded.username,
       decoded.sessionVersion
     )
-    if (!stillActive) {
+    if (sessionStatus === 'unavailable') {
+      return {
+        valid: false,
+        error: 'Layanan database sedang sibuk. Silakan coba sesaat lagi.',
+        status: 503,
+      }
+    }
+    if (sessionStatus !== 'valid') {
       return { valid: false, error: 'Session revoked or expired', status: 401 }
     }
     return { valid: true, username: decoded.username }

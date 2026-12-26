@@ -1,16 +1,21 @@
 'use client'
 
+import { useState } from 'react'
 import {
   AlertTriangle,
   Archive,
+  BookOpen,
   Cloud,
+  CloudUpload,
   Download,
   Eye,
   HardDrive,
+  Info,
   Loader2,
   Lock,
   RefreshCw,
   RotateCcw,
+  ShieldCheck,
   Upload,
   X,
 } from 'lucide-react'
@@ -23,9 +28,12 @@ export interface MenuPrefsState {
   audit: boolean
 }
 
-export type StorageInfoState = {
-  sizeMB: number
-  fileCount: number
+export type DriveStorageState = {
+  connected: boolean
+  reconnectRequired?: boolean
+  usedBytes: number
+  limitBytes: number
+  accountEmail?: string | null
 } | null
 
 interface SettingsWorkspaceProps {
@@ -33,14 +41,14 @@ interface SettingsWorkspaceProps {
   onChangeDraftPrefs: (next: MenuPrefsState) => void
   savingPrefs: boolean
   onSavePreferences: () => void
-  storage: StorageInfoState
+  driveStorage: DriveStorageState
   storageError: boolean
   storageLoading: boolean
-  sizeMB: number
-  storagePercent: number
   onRefreshStorage: () => void
   zipBusy: boolean
   onDownloadZip: () => void
+  cloudBackupBusy: boolean
+  onUploadCloudBackup: () => void
   gdriveConnected: boolean
   onDisconnectDrive: () => void
   onConnectDrive: () => void
@@ -63,19 +71,73 @@ const MENU_ITEMS: { key: keyof MenuPrefsState; label: string; desc: string }[] =
   { key: 'audit', label: 'Audit Log', desc: 'Catatan jejak aktivitas staf' },
 ]
 
+const BACKUP_GUIDE_STEPS = [
+  {
+    num: '01',
+    title: 'Gunakan 1 Akun Google Drive Klinik yang Tetap',
+    text: 'Hubungkan satu akun Gmail khusus klinik (kapasitas 15 GB) lewat tombol Hubungkan Google Drive. Seluruh foto EMR intraoral, bukti transfer, dan arsip cloud akan tersimpan otomatis di akun ini.',
+  },
+  {
+    num: '02',
+    title: 'Unggah Backup ke Google Drive Secara Berkala',
+    text: 'Klik tombol Backup ke Google Drive Sekarang setiap akhir minggu atau setelah sesi praktik padat. Sistem akan mengemas database pasien, EMR, antrean, dan keuangan ke file .zip langsung di Drive.',
+  },
+  {
+    num: '03',
+    title: 'Simpan Salinan Offline di Laptop / Flashdisk',
+    text: 'Sebulan sekali, klik Unduh ZIP Sekarang di panel Arsip Lokal lalu simpan di folder aman komputer klinik atau flashdisk sebagai cadangan ganda apabila akses cloud bermasalah.',
+  },
+  {
+    num: '04',
+    title: 'Jaga Konsistensi Email untuk Foto EMR',
+    text: 'Demi keamanan rekam medis, foto EMR diakses langsung menggunakan izin OAuth akun Google yang mengunggahnya. Jika mengganti ke email Gmail lain, foto lama dari email sebelumnya tidak dapat dibuka.',
+  },
+] as const
+
+const RESTORE_GUIDE_STEPS = [
+  {
+    num: '01',
+    title: 'Siapkan File Arsip Backup (.zip)',
+    text: 'Ambil file backup terbaru (backup-YYYY-MM-DD....zip) dari cadangan lokal laptop atau unduh terlebih dahulu dari Google Drive klinik.',
+  },
+  {
+    num: '02',
+    title: 'Buka Dialog Pemulihan Data',
+    text: 'Pada panel Sinkronisasi Google Drive di halaman Pengaturan, klik tombol Pulihkan dari Backup.',
+  },
+  {
+    num: '03',
+    title: 'Masukkan Kode Keamanan 8 Digit & Pilih File',
+    text: 'Ketik kode akses admin 8 digit (sama dengan kode Tahap 1 saat login admin), lalu unggah file .zip yang sudah disiapkan.',
+  },
+  {
+    num: '04',
+    title: 'Verifikasi & Tunggu Muat Ulang Otomatis',
+    text: 'Klik Verifikasi & Pulihkan. Sistem otomatis membuat snapshot cadangan sementara sebelum memulihkan data, lalu halaman akan memuat ulang setelah selesai.',
+  },
+] as const
+
+function formatStorageBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 MB'
+  const gb = bytes / (1024 * 1024 * 1024)
+  if (gb >= 1) return `${gb.toFixed(2)} GB`
+  const mb = bytes / (1024 * 1024)
+  return `${mb.toFixed(1)} MB`
+}
+
 export default function SettingsWorkspace({
   draftPrefs,
   onChangeDraftPrefs,
   savingPrefs,
   onSavePreferences,
-  storage,
+  driveStorage,
   storageError,
   storageLoading,
-  sizeMB,
-  storagePercent,
   onRefreshStorage,
   zipBusy,
   onDownloadZip,
+  cloudBackupBusy,
+  onUploadCloudBackup,
   gdriveConnected,
   onDisconnectDrive,
   onConnectDrive,
@@ -90,19 +152,52 @@ export default function SettingsWorkspace({
   onChangeRestoreFile,
   onSubmitRestore,
 }: SettingsWorkspaceProps) {
+  const [guideOpen, setGuideOpen] = useState(false)
+  const [guideTab, setGuideTab] = useState<'backup' | 'restore'>('backup')
+
+  const isDriveConnected = gdriveConnected && !driveStorage?.reconnectRequired
+  const reconnectRequired = Boolean(driveStorage?.reconnectRequired)
+
+  const usedBytes = driveStorage?.usedBytes ?? 0
+  const limitBytes =
+    driveStorage && driveStorage.limitBytes > 0
+      ? driveStorage.limitBytes
+      : 15 * 1024 * 1024 * 1024
+  const storagePercent =
+    driveStorage?.connected && limitBytes > 0
+      ? Math.min(100, (usedBytes / limitBytes) * 100)
+      : 0
+
   const isHighStorage = storagePercent >= 80
   const isRestoreSuccess = restoreStatus.toLowerCase().includes('berhasil')
 
   return (
     <div className="space-y-5 sm:space-y-6 adm-panel-shift">
-      {/* Header */}
-      <div>
-        <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--adm-text-subtle)]">
-          Konfigurasi Klinik
-        </span>
-        <h1 className="mt-0.5 text-2xl font-bold tracking-[-0.02em] text-[var(--adm-text)]">
-          Pengaturan
-        </h1>
+      {/* Header Row with Calm Guide Trigger */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="min-w-0">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--adm-text-subtle)]">
+            Konfigurasi Klinik
+          </span>
+          <h1 className="mt-0.5 text-2xl font-bold tracking-[-0.02em] text-[var(--adm-text)]">
+            Pengaturan
+          </h1>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setGuideTab('backup')
+            setGuideOpen(true)
+          }}
+          className="group inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl border border-[var(--adm-hairline)] bg-[var(--adm-elevated)] hover:border-[var(--adm-accent)] text-sm font-medium text-[var(--adm-text)] transition-[border-color,color,transform] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
+        >
+          <BookOpen
+            className="w-4 h-4 text-[var(--adm-text-muted)] group-hover:text-[var(--adm-accent)] transition-colors shrink-0"
+            strokeWidth={1.85}
+          />
+          <span>Panduan Backup &amp; Pemulihan</span>
+        </button>
       </div>
 
       {/* Split-Column Settings Grid (lg:grid-cols-12 gap-6) */}
@@ -194,9 +289,9 @@ export default function SettingsWorkspace({
           </button>
         </section>
 
-        {/* Right Column (lg:col-span-7): 3 Stacked Storage, Local ZIP & Drive/Restore Panels */}
+        {/* Right Column (lg:col-span-7): Google Drive Quota, Local ZIP & Drive Sync/Restore */}
         <div className="lg:col-span-7 space-y-5">
-          {/* Panel 1: Penyimpanan Supabase */}
+          {/* Panel 1: Penyimpanan Google Drive (15 GB) */}
           <section className="adm-card rounded-2xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
@@ -205,35 +300,43 @@ export default function SettingsWorkspace({
                 </div>
                 <div className="min-w-0">
                   <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--adm-text-subtle)]">
-                    Penyimpanan Supabase
+                    Penyimpanan Google Drive
                   </span>
                   <h2 className="mt-0.5 text-base font-bold text-[var(--adm-text)]">
-                    Bucket Foto Klinis
+                    Kuota Foto EMR &amp; Arsip Cloud
                   </h2>
-                  <span className="font-mono-tech text-[11px] text-[var(--adm-text-subtle)]">
-                    Bucket: emr-photos
+                  <span className="font-mono-tech text-[11px] text-[var(--adm-text-subtle)] truncate block">
+                    {driveStorage?.accountEmail
+                      ? `Akun: ${driveStorage.accountEmail}`
+                      : 'Folder: SalsaDental / EMR & Finance'}
                   </span>
                 </div>
               </div>
 
               <span
                 className={`font-mono-tech text-xs font-semibold tabular-nums px-2.5 py-1 rounded-lg border ${
-                  storageError || isHighStorage
+                  storageError || reconnectRequired || isHighStorage
                     ? 'bg-amber-500/12 border-amber-500/30 text-amber-800 dark:text-amber-300'
                     : 'bg-[var(--adm-recessed)] border-[var(--adm-hairline)] text-[var(--adm-text)]'
                 }`}
               >
-                {storage
-                  ? `${sizeMB.toFixed(2)} MB / 500 MB`
-                  : storageError
-                    ? 'Tidak tersedia'
-                    : 'Memuat...'}
+                {storageLoading && !driveStorage
+                  ? 'Memuat...'
+                  : driveStorage?.connected
+                    ? `${formatStorageBytes(usedBytes)} / ${formatStorageBytes(limitBytes)}`
+                    : reconnectRequired
+                      ? 'Perlu Hubungkan Ulang'
+                      : storageError
+                        ? 'Tidak tersedia'
+                        : 'Belum Terhubung'}
               </span>
             </div>
 
             <div className="bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] w-full h-2 rounded-full overflow-hidden">
               <div
-                style={{ width: `${Math.max(2, storagePercent)}%` }}
+                style={{
+                  width: driveStorage?.connected ? `${Math.max(2, storagePercent)}%` : '0%',
+                }}
                 className={`h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                   isHighStorage ? 'bg-amber-500' : 'bg-[var(--adm-accent)]'
                 }`}
@@ -242,11 +345,13 @@ export default function SettingsWorkspace({
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-[var(--adm-text-muted)]">
-                {storage
-                  ? `${storage.fileCount} foto tersimpan. Ruang tersedia untuk foto intraoral & rontgen.`
-                  : storageError
-                    ? 'Ukuran bucket tidak dapat dibaca. Periksa konfigurasi Supabase.'
-                    : 'Menghitung penggunaan bucket...'}
+                {driveStorage?.connected
+                  ? 'Foto intraoral, scan rahang, bukti transfer, dan backup cloud tersimpan langsung di Google Drive klinik.'
+                  : reconnectRequired
+                    ? 'Sesi OAuth Google Drive telah berakhir. Klik Hubungkan Google Drive di bawah untuk menyinkronkan ulang.'
+                    : storageError
+                      ? 'Kuota Google Drive sementara gagal dibaca. Coba segarkan kembali.'
+                      : 'Hubungkan Google Drive untuk melihat kapasitas penyimpanan 15 GB dan mengaktifkan foto EMR.'}
               </p>
 
               <button
@@ -263,7 +368,7 @@ export default function SettingsWorkspace({
                   }`}
                   strokeWidth={1.85}
                 />
-                <span>Segarkan ukuran penyimpanan</span>
+                <span>Segarkan kapasitas Drive</span>
               </button>
             </div>
           </section>
@@ -282,7 +387,8 @@ export default function SettingsWorkspace({
                   Arsip Data Klinik (ZIP)
                 </h2>
                 <p className="mt-0.5 text-xs leading-relaxed text-[var(--adm-text-muted)]">
-                  Unduh salinan lengkap basis data pasien, rekam medis, dan laporan keuangan.
+                  Unduh salinan lengkap basis data pasien, rekam medis, dan laporan keuangan ke
+                  komputer Anda.
                 </p>
               </div>
             </div>
@@ -305,7 +411,7 @@ export default function SettingsWorkspace({
             </button>
           </section>
 
-          {/* Panel 3: Sinkronisasi Google Drive & Restore */}
+          {/* Panel 3: Sinkronisasi Google Drive, Backup Cloud & Restore */}
           <section className="adm-card rounded-2xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
@@ -321,24 +427,34 @@ export default function SettingsWorkspace({
                   </h2>
                   <span
                     className={`mt-1.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
-                      gdriveConnected
+                      isDriveConnected
                         ? 'bg-emerald-500/12 border-emerald-600/20 text-emerald-700 dark:text-emerald-400'
-                        : 'bg-[var(--adm-recessed)] border-[var(--adm-hairline)] text-[var(--adm-text-muted)]'
+                        : reconnectRequired
+                          ? 'bg-amber-500/12 border-amber-500/30 text-amber-800 dark:text-amber-300'
+                          : 'bg-[var(--adm-recessed)] border-[var(--adm-hairline)] text-[var(--adm-text-muted)]'
                     }`}
                   >
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
-                        gdriveConnected
+                        isDriveConnected
                           ? 'bg-emerald-600 dark:bg-emerald-400'
-                          : 'bg-[var(--adm-text-subtle)]'
+                          : reconnectRequired
+                            ? 'bg-amber-600 dark:bg-amber-400'
+                            : 'bg-[var(--adm-text-subtle)]'
                       }`}
                     />
-                    <span>{gdriveConnected ? 'Terhubung' : 'Belum Terhubung'}</span>
+                    <span>
+                      {isDriveConnected
+                        ? 'Terhubung'
+                        : reconnectRequired
+                          ? 'Perlu Hubungkan Ulang'
+                          : 'Belum Terhubung'}
+                    </span>
                   </span>
                 </div>
               </div>
 
-              {gdriveConnected ? (
+              {isDriveConnected ? (
                 <button
                   type="button"
                   onClick={onDisconnectDrive}
@@ -354,33 +470,179 @@ export default function SettingsWorkspace({
                 <button
                   type="button"
                   onClick={onConnectDrive}
-                  className="group inline-flex h-10 items-center gap-2 px-4 rounded-xl bg-[var(--adm-elevated)] border border-[var(--adm-hairline)] hover:border-[var(--adm-accent)] text-xs font-semibold text-[var(--adm-text)] transition-colors cursor-pointer whitespace-nowrap"
+                  className="group inline-flex h-10 items-center gap-2 px-4 rounded-xl bg-[var(--adm-accent)] hover:bg-[var(--adm-accent-hover)] text-white dark:text-[#0E0F12] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <Cloud
-                    className="w-3.5 h-3.5 text-[var(--adm-text-muted)] group-hover:text-[var(--adm-accent)] transition-colors"
-                    strokeWidth={1.85}
-                  />
-                  <span>Hubungkan Google Drive</span>
+                  <Cloud className="w-3.5 h-3.5" strokeWidth={1.85} />
+                  <span>
+                    {reconnectRequired ? 'Hubungkan Ulang Drive' : 'Hubungkan Google Drive'}
+                  </span>
                 </button>
               )}
             </div>
 
-            <div className="pt-4 border-t border-[var(--adm-hairline)] space-y-2">
-              <button
-                type="button"
-                onClick={onOpenRestore}
-                className="w-full h-11 px-5 rounded-xl border border-amber-500/35 bg-amber-500/12 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4 shrink-0" strokeWidth={1.85} />
-                <span>Pulihkan dari Backup</span>
-              </button>
-              <p className="text-[11px] text-center text-[var(--adm-text-subtle)]">
-                * Memerlukan kode konfirmasi 8 digit dan file backup .zip.
-              </p>
+            <div className="pt-4 border-t border-[var(--adm-hairline)] space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={onUploadCloudBackup}
+                  disabled={!isDriveConnected || cloudBackupBusy}
+                  className="h-11 px-4 rounded-xl bg-[var(--adm-accent)] hover:bg-[var(--adm-accent-hover)] text-white dark:text-[#0E0F12] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-[background-color,transform,opacity] duration-150 active:scale-[0.99] motion-reduce:active:scale-100 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+                >
+                  {cloudBackupBusy ? (
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  ) : (
+                    <CloudUpload className="w-4 h-4 shrink-0" strokeWidth={1.85} />
+                  )}
+                  <span>
+                    {cloudBackupBusy ? 'Mengunggah Backup...' : 'Backup ke Google Drive'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onOpenRestore}
+                  className="h-11 px-4 rounded-xl border border-amber-500/35 bg-amber-500/12 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <RotateCcw className="w-4 h-4 shrink-0" strokeWidth={1.85} />
+                  <span>Pulihkan dari Backup</span>
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] text-[var(--adm-text-subtle)]">
+                <span>* Pemulihan memerlukan kode konfirmasi 8 digit &amp; file arsip .zip.</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGuideTab('restore')
+                    setGuideOpen(true)
+                  }}
+                  className="font-semibold text-[var(--adm-accent)] hover:underline underline-offset-4 cursor-pointer"
+                >
+                  Lihat langkah pemulihan
+                </button>
+              </div>
             </div>
           </section>
         </div>
       </div>
+
+      {/* ======================================= BACKUP & RESTORE GUIDE MODAL */}
+      <AdminModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        className="max-w-xl p-6 sm:p-7 space-y-5"
+        labelledBy="backup-guide-title"
+      >
+        <div className="flex items-start justify-between gap-4 pb-4 border-b border-[var(--adm-hairline)]">
+          <div className="min-w-0">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--adm-text-subtle)]">
+              <BookOpen className="w-3.5 h-3.5 shrink-0 text-[var(--adm-accent)]" strokeWidth={2} />
+              <span>Dokumentasi Operasional</span>
+            </span>
+            <h3
+              id="backup-guide-title"
+              className="mt-1 text-lg font-bold tracking-[-0.015em] text-[var(--adm-text)]"
+            >
+              Panduan Backup &amp; Pemulihan Data
+            </h3>
+            <p className="mt-0.5 text-xs text-[var(--adm-text-muted)]">
+              Ringkasan langkah aman untuk mencadangkan dan memulihkan arsip Salsa Dental Clinic.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setGuideOpen(false)}
+            aria-label="Tutup panduan"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] text-[var(--adm-text-muted)] hover:text-[var(--adm-text)] hover:border-[var(--adm-accent)] transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" strokeWidth={1.85} />
+          </button>
+        </div>
+
+        {/* Calm Segmented Switcher */}
+        <div
+          role="tablist"
+          aria-label="Pilih topik panduan"
+          className="adm-track grid grid-cols-2 gap-1 p-1 rounded-xl"
+        >
+          {(
+            [
+              { id: 'backup', label: 'Cara Backup Aman' },
+              { id: 'restore', label: 'Cara Pemulihan (Restore)' },
+            ] as const
+          ).map((item) => {
+            const active = guideTab === item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setGuideTab(item.id)}
+                className={`h-9 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? 'adm-pill-active text-[var(--adm-text)]'
+                    : 'border border-transparent text-[var(--adm-text-muted)] hover:text-[var(--adm-text)]'
+                }`}
+              >
+                {item.label}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Numbered Steps */}
+        <ol
+          key={guideTab}
+          className="adm-panel-shift divide-y divide-[var(--adm-hairline)] border-y border-[var(--adm-hairline)]"
+        >
+          {(guideTab === 'backup' ? BACKUP_GUIDE_STEPS : RESTORE_GUIDE_STEPS).map((step) => (
+            <li key={step.num} className="py-3.5 flex items-start gap-3.5">
+              <span className="font-mono-tech text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-md bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] text-[var(--adm-text-muted)] shrink-0 mt-0.5">
+                {step.num}
+              </span>
+              <div className="min-w-0 space-y-0.5">
+                <h4 className="text-xs sm:text-sm font-semibold text-[var(--adm-text)]">
+                  {step.title}
+                </h4>
+                <p className="text-xs leading-relaxed text-[var(--adm-text-muted)] text-pretty">
+                  {step.text}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        {/* Quiet Safety Callout */}
+        <div className="adm-recessed rounded-xl p-3.5 flex items-start gap-3">
+          {guideTab === 'backup' ? (
+            <ShieldCheck
+              className="w-4 h-4 shrink-0 text-[var(--adm-accent)] mt-0.5"
+              strokeWidth={1.85}
+            />
+          ) : (
+            <Info
+              className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5"
+              strokeWidth={1.85}
+            />
+          )}
+          <p className="text-xs leading-relaxed text-[var(--adm-text-muted)] text-pretty">
+            {guideTab === 'backup'
+              ? 'Disarankan menyimpan file ZIP di dua tempat: Google Drive klinik dan penyimpanan lokal laptop agar operasional tetap aman saat darurat.'
+              : 'Proses pemulihan mengganti data tabel dengan isi file ZIP. Pastikan Anda sudah mengunduh arsip terbaru sebelum menjalankan pemulihan.'}
+          </p>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setGuideOpen(false)}
+            className="inline-flex h-10 items-center justify-center px-5 rounded-xl bg-[var(--adm-accent)] hover:bg-[var(--adm-accent-hover)] text-white dark:text-[#0E0F12] text-xs font-semibold transition-colors cursor-pointer"
+          >
+            Mengerti, Tutup
+          </button>
+        </div>
+      </AdminModal>
 
       {/* ================================================= BACKUP RESTORE MODAL */}
       <AdminModal
@@ -393,7 +655,7 @@ export default function SettingsWorkspace({
           type="button"
           onClick={onCloseRestore}
           aria-label="Tutup"
-          className="absolute top-4 right-4 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] text-[var(--adm-text-muted)] hover:text-[var(--adm-text)] hover:border-[var(--adm-accent)] transition-colors cursor-pointer"
+          className="absolute top-4 right-4 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] text-[var(--adm-text-muted)] hover:text-[var(--adm-text)] hover:border-[var(--adm-accent)] transition-colors cursor-pointer"
         >
           <X className="w-4 h-4" strokeWidth={1.85} />
         </button>

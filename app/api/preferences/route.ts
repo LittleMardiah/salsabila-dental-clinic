@@ -42,6 +42,7 @@ export async function GET(request: Request) {
       select: {
         hiddenMenus: true,
         googleAccessToken: true,
+        googleRefreshToken: true,
       },
     })
 
@@ -49,7 +50,7 @@ export async function GET(request: Request) {
       {
         success: true,
         hiddenMenus: pref.hiddenMenus,
-        googleConnected: !!pref.googleAccessToken,
+        googleConnected: Boolean(pref.googleAccessToken && pref.googleRefreshToken),
       },
       { headers: NO_STORE_HEADERS }
     )

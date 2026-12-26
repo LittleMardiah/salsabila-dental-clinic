@@ -61,58 +61,143 @@ async function getDriveInstance() {
   return drive;
 }
 
-// OAuth2 Admin Auth (Untuk upload foto emr & bukti transfer)
-// Fungsi untuk mendapatkan OAuth2 client dari admin yang sudah login dengan mengambil token dari adminPreference di database
-export async function getOAuth2ClientForAdmin(adminUsername: string) {
-  // Ambil preferensi admin dari database
-  const pref = await prisma.adminPreference.findUnique({
-    where: { adminId: adminUsername },
-  });
+const TOKEN_REFRESH_BUFFER_MS = 5 * 60 * 1000 // Refresh 5 minutes before expiry
 
-  if (!pref?.googleAccessToken || !pref?.googleRefreshToken) {
-    throw new Error(
-      'Admin belum menghubungkan Google Drive. Silakan hubungkan di halaman Pengaturan.'
-    );
+export class DriveAuthError extends Error {
+  constructor(
+    message: string,
+    public readonly code: 'not_connected' | 'reconnect_required'
+  ) {
+    super(message)
+    this.name = 'DriveAuthError'
+  }
+}
+
+async function exchangeGoogleRefreshToken(refreshToken: string): Promise<{
+  accessToken: string
+  refreshToken?: string
+  expiryDate: Date
+}> {
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      refresh_token: refreshToken,
+      client_id: process.env.GOOGLE_CLIENT_ID || '',
+      client_secret: process.env.GOOGLE_CLIENT_SECRET || '',
+      grant_type: 'refresh_token',
+    }),
+    signal: AbortSignal.timeout(12_000),
+  })
+
+  const payload = await response.json().catch(() => null)
+  if (!response.ok || typeof payload?.access_token !== 'string') {
+    const errCode = typeof payload?.error === 'string' ? payload.error : `http_${response.status}`
+    throw new DriveAuthError(
+      `Token Google Drive gagal diperbarui (${errCode}). Silakan hubungkan ulang di Pengaturan.`,
+      'reconnect_required'
+    )
   }
 
-  // Buat OAuth2 client dengan credentials dari environment
+  const expiresInSec =
+    typeof payload.expires_in === 'number' && Number.isFinite(payload.expires_in)
+      ? payload.expires_in
+      : 3600
+
+  return {
+    accessToken: payload.access_token,
+    refreshToken: typeof payload.refresh_token === 'string' ? payload.refresh_token : undefined,
+    expiryDate: new Date(Date.now() + expiresInSec * 1000),
+  }
+}
+
+// OAuth2 Admin Auth (Untuk upload/baca foto EMR, bukti transfer, & backup Drive)
+// Mencari token milik admin aktif terlebih dahulu, lalu fallback ke kredensial
+// admin klinik terakhir yang terhubung agar foto EMR tetap terbaca lintas akun admin.
+export async function getOAuth2ClientForAdmin(adminUsername: string) {
+  let pref = await prisma.adminPreference.findUnique({
+    where: { adminId: adminUsername },
+    select: {
+      adminId: true,
+      googleAccessToken: true,
+      googleRefreshToken: true,
+      googleTokenExpiry: true,
+    },
+  })
+
+  if (!pref?.googleRefreshToken) {
+    pref = await prisma.adminPreference.findFirst({
+      where: { googleRefreshToken: { not: null } },
+      orderBy: { updatedAt: 'desc' },
+      select: {
+        adminId: true,
+        googleAccessToken: true,
+        googleRefreshToken: true,
+        googleTokenExpiry: true,
+      },
+    })
+  }
+
+  if (!pref?.googleRefreshToken) {
+    throw new DriveAuthError(
+      'Admin belum menghubungkan Google Drive. Silakan hubungkan di halaman Pengaturan.',
+      'not_connected'
+    )
+  }
+
   const oauth2Client = new google.auth.OAuth2(
     process.env.GOOGLE_CLIENT_ID,
     process.env.GOOGLE_CLIENT_SECRET,
-    process.env.GOOGLE_REDIRECT_URI || 'https://salsabila-dental-clinic.vercel.app/api/backup/google-callback'
-  );
+    process.env.GOOGLE_REDIRECT_URI ||
+      'https://salsabila-dental-clinic.vercel.app/api/backup/google-callback'
+  )
 
-  oauth2Client.setCredentials({
-    access_token: pref.googleAccessToken,
-    refresh_token: pref.googleRefreshToken,
-    expiry_date: pref.googleTokenExpiry?.getTime(),
-  });
+  let accessToken = pref.googleAccessToken
+  let refreshToken = pref.googleRefreshToken
+  let expiryDate = pref.googleTokenExpiry
 
-  // Jika token expired, refresh otomatis
-  if (pref.googleTokenExpiry && new Date() > pref.googleTokenExpiry) {
-    console.log('[GoogleDrive OAuth] Token expired, refreshing...');
+  const needsRefresh =
+    !accessToken ||
+    !expiryDate ||
+    Date.now() + TOKEN_REFRESH_BUFFER_MS >= expiryDate.getTime()
+
+  if (needsRefresh) {
+    console.log('[GoogleDrive OAuth] Token missing/expiring soon, refreshing...')
     try {
-      const { credentials } = await oauth2Client.refreshAccessToken();
-      // Update token di database
+      const refreshed = await exchangeGoogleRefreshToken(refreshToken)
+      accessToken = refreshed.accessToken
+      if (refreshed.refreshToken) refreshToken = refreshed.refreshToken
+      expiryDate = refreshed.expiryDate
+
       await prisma.adminPreference.update({
-        where: { adminId: adminUsername },
+        where: { adminId: pref.adminId },
         data: {
-          googleAccessToken: credentials.access_token!,
-          googleTokenExpiry: new Date(credentials.expiry_date!),
+          googleAccessToken: accessToken,
+          ...(refreshed.refreshToken ? { googleRefreshToken: refreshed.refreshToken } : {}),
+          googleTokenExpiry: expiryDate,
         },
-      });
-      oauth2Client.setCredentials(credentials);
-      console.log('[GoogleDrive OAuth] Token refreshed successfully');
+      })
+      console.log('[GoogleDrive OAuth] Token refreshed successfully')
     } catch (err) {
       console.error(
         '[GoogleDrive OAuth] Failed to refresh token:',
         err instanceof Error ? err.message : 'unknown error'
-      );
-      throw new Error('Token Google Drive expired dan gagal di-refresh. Silakan hubungkan ulang di Pengaturan.');
+      )
+      if (err instanceof DriveAuthError) throw err
+      throw new DriveAuthError(
+        'Token Google Drive expired dan gagal di-refresh. Silakan hubungkan ulang di Pengaturan.',
+        'reconnect_required'
+      )
     }
   }
 
-  return oauth2Client;
+  oauth2Client.setCredentials({
+    access_token: accessToken,
+    refresh_token: refreshToken,
+    expiry_date: expiryDate?.getTime(),
+  })
+
+  return oauth2Client
 }
 
 // Mendapatkan Drive instance untuk admin (OAuth2)
@@ -239,7 +324,7 @@ export async function getOrCreateFinanceFolderWithAdmin(
 export async function testDriveConnection(): Promise<{ success: boolean; error?: string }> {
   try {
     const driveInstance = await getDriveInstance();
-    const res = await driveInstance.files.list({
+    await driveInstance.files.list({
       pageSize: 1,
       fields: 'files(id, name)',
     });

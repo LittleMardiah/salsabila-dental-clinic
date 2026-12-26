@@ -22,7 +22,7 @@ import EmrWorkspace from '@/components/admin/EmrWorkspace'
 import FinanceWorkspace, { type ReconcileHistoryItem } from '@/components/admin/FinanceWorkspace'
 import FinanceModals from '@/components/admin/FinanceModals'
 import AuditLogWorkspace from '@/components/admin/AuditLogWorkspace'
-import SettingsWorkspace, { type StorageInfoState } from '@/components/admin/SettingsWorkspace'
+import SettingsWorkspace, { type DriveStorageState } from '@/components/admin/SettingsWorkspace'
 import { formatQueueNumber } from '@/lib/ui-theme'
 import { clinicDateString } from '@/lib/clinic-date'
 import {
@@ -146,11 +146,12 @@ export default function AdminDashboardPage() {
     audit: true,
   })
   const [savingPrefs, setSavingPrefs] = useState(false)
-  const [storage, setStorage] = useState<StorageInfoState>(null)
+  const [driveStorage, setDriveStorage] = useState<DriveStorageState>(null)
   const [storageError, setStorageError] = useState(false)
   const [storageLoading, setStorageLoading] = useState(false)
   const [gdriveConnected, setGdriveConnected] = useState(false)
   const [zipBusy, setZipBusy] = useState(false)
+  const [cloudBackupBusy, setCloudBackupBusy] = useState(false)
   const [restoreOpen, setRestoreOpen] = useState(false)
   const [restoreCode, setRestoreCode] = useState('')
   const [restoreFile, setRestoreFile] = useState<File | null>(null)
@@ -239,10 +240,27 @@ export default function AdminDashboardPage() {
       if (!silent) setLoadingQueues(true)
       try {
         const res = await fetch('/api/queue', { cache: 'no-store' })
-        if (res.status === 401) return handleUnauthorized()
+        if (res.status === 401) {
+          if (silent) {
+            // Confirm genuine session revocation before kicking admin out on a background poll.
+            try {
+              const verifyRes = await fetch('/api/auth/admin/check', { cache: 'no-store' })
+              if (verifyRes.status === 401) return handleUnauthorized()
+            } catch {
+              // Network hiccup — keep session and retry on next cycle.
+            }
+            return
+          }
+          return handleUnauthorized()
+        }
+        if (res.status === 503) {
+          // Transient DB pooler outage: fail-closed server-side without logging admin out.
+          if (!silent) setQueueError('Server database sedang sibuk. Mencoba kembali...')
+          return
+        }
         const data = await res.json().catch(() => ({}))
         if (!res.ok) {
-          setQueueError(data.error || 'Gagal memuat antrean')
+          if (!silent) setQueueError(data.error || 'Gagal memuat antrean')
           return
         }
         setQueues(data.data || [])
@@ -264,7 +282,7 @@ export default function AdminDashboardPage() {
           // The queue table above remains available when the aggregate call fails.
         }
       } catch {
-        setQueueError('Gagal memuat antrean. Periksa koneksi Anda.')
+        if (!silent) setQueueError('Gagal memuat antrean. Periksa koneksi Anda.')
       } finally {
         setLoadingQueues(false)
       }
@@ -274,8 +292,18 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     fetchQueues()
-    const interval = setInterval(() => fetchQueues(true), 6000)
-    return () => clearInterval(interval)
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      fetchQueues(true)
+    }, 12000)
+    const onVisibility = () => {
+      if (!document.hidden) fetchQueues(true)
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [fetchQueues])
 
   const visibleQueues = useMemo(() => {
@@ -668,14 +696,22 @@ export default function AdminDashboardPage() {
     setStorageError(false)
     setStorageLoading(true)
     try {
-      const res = await fetch('/api/storage/size', { cache: 'no-store' })
+      const res = await fetch('/api/drive/storage', { cache: 'no-store' })
       if (res.status === 401) return handleUnauthorized()
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         setStorageError(true)
         return
       }
-      setStorage({ sizeMB: Number(data.sizeMB) || 0, fileCount: Number(data.fileCount) || 0 })
+      const nextState: DriveStorageState = {
+        connected: Boolean(data.connected),
+        reconnectRequired: Boolean(data.reconnectRequired),
+        usedBytes: Number(data.used) || 0,
+        limitBytes: Number(data.limit) || 0,
+        accountEmail: typeof data.accountEmail === 'string' ? data.accountEmail : null,
+      }
+      setDriveStorage(nextState)
+      setGdriveConnected(Boolean(nextState.connected))
     } catch {
       setStorageError(true)
     } finally {
@@ -739,11 +775,34 @@ export default function AdminDashboardPage() {
     }
   }
 
+  const uploadCloudBackup = async () => {
+    setCloudBackupBusy(true)
+    try {
+      const res = await fetch('/api/backup/cloud', { method: 'POST' })
+      if (res.status === 401) return handleUnauthorized()
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(data.error || 'Gagal mengunggah backup ke Google Drive')
+        return
+      }
+      toast.success(
+        data.fileName
+          ? `Backup berhasil diunggah ke Google Drive (${data.fileName})`
+          : 'Backup berhasil diunggah ke Google Drive'
+      )
+      fetchStorage()
+    } catch {
+      toast.error('Gagal mengunggah backup ke Google Drive')
+    } finally {
+      setCloudBackupBusy(false)
+    }
+  }
+
   const disconnectDrive = () => {
     setDangerConfirm({
       title: 'Putuskan Google Drive?',
       message:
-        'Sinkronisasi dan pencadangan otomatis ke Google Drive akan berhenti sampai Anda menghubungkannya kembali.',
+        'Sinkronisasi dan pencadangan ke Google Drive akan berhenti sampai Anda menghubungkannya kembali.',
       confirmLabel: 'Putuskan Drive',
       onConfirm: async () => {
         setDangerConfirm(null)
@@ -754,6 +813,13 @@ export default function AdminDashboardPage() {
             return
           }
           setGdriveConnected(false)
+          setDriveStorage({
+            connected: false,
+            reconnectRequired: false,
+            usedBytes: 0,
+            limitBytes: 0,
+            accountEmail: null,
+          })
           toast.success('Akses Google Drive dicabut')
         } catch {
           toast.error('Gagal memutuskan Google Drive')
@@ -793,9 +859,6 @@ export default function AdminDashboardPage() {
       setRestoring(false)
     }
   }
-
-  const sizeMB = storage?.sizeMB || 0
-  const storagePercent = Math.min(100, (sizeMB / 500) * 100)
 
   const activeQueueBadgeCount = queues.filter((q) => q.status !== 'COMPLETED').length
 
@@ -910,14 +973,14 @@ export default function AdminDashboardPage() {
               onChangeDraftPrefs={setDraftPrefs}
               savingPrefs={savingPrefs}
               onSavePreferences={savePreferences}
-              storage={storage}
+              driveStorage={driveStorage}
               storageError={storageError}
               storageLoading={storageLoading}
-              sizeMB={sizeMB}
-              storagePercent={storagePercent}
               onRefreshStorage={fetchStorage}
               zipBusy={zipBusy}
               onDownloadZip={downloadZip}
+              cloudBackupBusy={cloudBackupBusy}
+              onUploadCloudBackup={uploadCloudBackup}
               gdriveConnected={gdriveConnected}
               onDisconnectDrive={disconnectDrive}
               onConnectDrive={() => {

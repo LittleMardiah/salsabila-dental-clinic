@@ -9,7 +9,7 @@ import archiver from 'archiver'
 import fs from 'fs'
 import path from 'path'
 import { sanitizeAdminPreferences, sanitizePatientAccounts } from '@/lib/backup-sanitize'
-import { getDriveClientForAdmin } from '@/lib/googleDrive'
+import { DriveAuthError, getDriveClientForAdmin } from '@/lib/googleDrive'
 
 const ALLOWED_ARCHIVE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp'])
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
@@ -46,18 +46,6 @@ export async function POST(request: Request) {
   }
 
   try {
-    const pref = await prisma.adminPreference.findUnique({
-      where: { adminId: auth.username },
-      select: { googleAccessToken: true, googleRefreshToken: true },
-    })
-
-    if (!pref?.googleAccessToken || !pref?.googleRefreshToken) {
-      return NextResponse.json(
-        { error: 'Google Drive belum terhubung. Silakan hubungkan di Pengaturan.' },
-        { status: 400, headers: NO_STORE_HEADERS }
-      )
-    }
-
     const drive = await getDriveClientForAdmin(auth.username)
 
     const [
@@ -151,6 +139,12 @@ export async function POST(request: Request) {
       { headers: NO_STORE_HEADERS }
     )
   } catch (error) {
+    if (error instanceof DriveAuthError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: 400, headers: NO_STORE_HEADERS }
+      )
+    }
     console.error(
       '[POST /api/backup/cloud] Error:',
       error instanceof Error ? error.message : 'unknown error'

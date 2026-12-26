@@ -18,6 +18,44 @@ export async function getOrInitAdminSessionVersion(username: string): Promise<nu
   return pref.sessionVersion
 }
 
+export type AdminSessionCheckResult = 'valid' | 'revoked' | 'unavailable'
+
+/**
+ * Checks whether the JWT's `sessionVersion` still matches the active database
+ * version while distinguishing genuine revocations (`revoked`) from transient
+ * database/pooler outages (`unavailable`). Callers MUST still fail closed on
+ * `unavailable` (HTTP 503), without falsely issuing a 401 logout.
+ */
+export async function checkAdminSessionVersion(
+  username: string,
+  tokenSessionVersion: number
+): Promise<AdminSessionCheckResult> {
+  const queryOnce = async () =>
+    prisma.adminPreference.findUnique({
+      where: { adminId: username },
+      select: { sessionVersion: true },
+    })
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const pref = await queryOnce()
+      return pref && pref.sessionVersion === tokenSessionVersion ? 'valid' : 'revoked'
+    } catch (error) {
+      if (attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 150))
+        continue
+      }
+      console.error(
+        '[admin-session] gagal memeriksa versi sesi admin (database sementara tidak terjangkau):',
+        error instanceof Error ? error.message : 'unknown error'
+      )
+      return 'unavailable'
+    }
+  }
+
+  return 'unavailable'
+}
+
 /**
  * Verifies that the JWT's `sessionVersion` still matches the active database
  * version. Fails closed on missing records or database errors so revoked admin
@@ -27,19 +65,8 @@ export async function isAdminSessionVersionValid(
   username: string,
   tokenSessionVersion: number
 ): Promise<boolean> {
-  try {
-    const pref = await prisma.adminPreference.findUnique({
-      where: { adminId: username },
-      select: { sessionVersion: true },
-    })
-    return Boolean(pref && pref.sessionVersion === tokenSessionVersion)
-  } catch (error) {
-    console.error(
-      '[admin-session] gagal memeriksa versi sesi admin:',
-      error instanceof Error ? error.message : 'unknown error'
-    )
-    return false
-  }
+  const result = await checkAdminSessionVersion(username, tokenSessionVersion)
+  return result === 'valid'
 }
 
 /**
