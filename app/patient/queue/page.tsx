@@ -152,7 +152,7 @@ export default function PatientQueuePage() {
     hydratedRef.current = true
 
     setCallAlert({ open: true, isRecall })
-    announceClinicCall(myQueue.number, myQueue.patientName, { vibrate: true, isRecall })
+    announceClinicCall(myQueue.number, myQueue.patientName, { vibrate: true })
   }, [boardData])
 
   const playChimeAndVoice = (patient: BoardData['myQueue']) => {

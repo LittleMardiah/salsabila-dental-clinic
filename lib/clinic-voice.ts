@@ -1,46 +1,10 @@
 'use client'
 
 /**
- * Shared boutique clinic chime + warm female Indonesian voice announcer.
+ * Shared boutique clinic chime + soft female Indonesian voice announcer.
  * Used identically across Admin Dashboard, Patient PWA (/pasien/*), and
  * Queue Tracker (/patient/queue) so clinic & patient hear the exact same voice.
  */
-
-export type ClinicVoicePresetId = 'lembut' | 'manis' | 'formal'
-
-export type ClinicVoicePreset = {
-  id: ClinicVoicePresetId
-  label: string
-  description: string
-  rate: number
-  pitch: number
-}
-
-export const CLINIC_VOICE_PRESETS: readonly ClinicVoicePreset[] = [
-  {
-    id: 'lembut',
-    label: 'Lembut & Hangat',
-    description: 'Sapaan ramah dan santai ala resepsionis klinik estetik',
-    rate: 0.95,
-    pitch: 1.12,
-  },
-  {
-    id: 'manis',
-    label: 'Manis & Ringan',
-    description: 'Nada perempuan lebih cerah, ringan, dan bersahabat',
-    rate: 0.99,
-    pitch: 1.18,
-  },
-  {
-    id: 'formal',
-    label: 'Klinik Formal',
-    description: 'Pengumuman tenang dan rapi bergaya klinik standar',
-    rate: 0.92,
-    pitch: 1.04,
-  },
-] as const
-
-const VOICE_PRESET_STORAGE_KEY = 'salsa_voice_preset'
 
 let sharedAudioCtx: AudioContext | null = null
 let cachedVoices: SpeechSynthesisVoice[] = []
@@ -55,23 +19,6 @@ const PREFERRED_FEMALE_PATTERNS: RegExp[] = [
   /damayanti/i,
   /indonesian.*female|female.*indonesian/i,
 ]
-
-export function getClinicVoicePreset(): ClinicVoicePresetId {
-  if (typeof window === 'undefined') return 'lembut'
-  const raw = window.localStorage.getItem(VOICE_PRESET_STORAGE_KEY)
-  if (raw === 'lembut' || raw === 'manis' || raw === 'formal') return raw
-  return 'lembut'
-}
-
-export function setClinicVoicePreset(preset: ClinicVoicePresetId): void {
-  if (typeof window === 'undefined') return
-  window.localStorage.setItem(VOICE_PRESET_STORAGE_KEY, preset)
-}
-
-function getPresetConfig(presetId?: ClinicVoicePresetId): ClinicVoicePreset {
-  const id = presetId || getClinicVoicePreset()
-  return CLINIC_VOICE_PRESETS.find((p) => p.id === id) || CLINIC_VOICE_PRESETS[0]
-}
 
 function loadVoices(): SpeechSynthesisVoice[] {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return []
@@ -97,12 +44,7 @@ export function selectFemaleIndonesianVoice(): SpeechSynthesisVoice | null {
   const idVoices = voices.filter((v) => {
     const lang = (v.lang || '').toLowerCase()
     const name = (v.name || '').toLowerCase()
-    return (
-      lang.startsWith('id') ||
-      name.includes('indonesia') ||
-      name.includes('gadis') ||
-      name.includes('damayanti')
-    )
+    return lang.startsWith('id') || name.includes('indonesia') || name.includes('gadis') || name.includes('damayanti')
   })
 
   if (idVoices.length === 0) return null
@@ -116,12 +58,6 @@ export function selectFemaleIndonesianVoice(): SpeechSynthesisVoice | null {
     (v) => !MALE_VOICE_HINTS.some((hint) => v.name.toLowerCase().includes(hint))
   )
   return nonMale || idVoices[0] || null
-}
-
-export function getActiveVoiceLabel(): string {
-  const voice = selectFemaleIndonesianVoice()
-  if (!voice) return 'Suara Perempuan Indonesia (Bawaan Perangkat)'
-  return voice.name
 }
 
 function getAudioContext(): AudioContext | null {
@@ -183,10 +119,7 @@ export function unlockClinicAudio(): boolean {
   return unlocked
 }
 
-/**
- * Warm, airy 3-note sanctuary chime (E5 -> G#5 -> B5 gentle triad) instead of
- * an airport PA ding-dong.
- */
+/** Soft, warm 2-note boutique clinic chime (E5 -> A5 with gentle harmonic decay). */
 export function playSoftClinicChime(): void {
   try {
     const ctx = getAudioContext()
@@ -194,9 +127,8 @@ export function playSoftClinicChime(): void {
     const now = ctx.currentTime
 
     const notes = [
-      { freq: 659.25, start: now, duration: 0.55, peak: 0.055 }, // E5
-      { freq: 830.61, start: now + 0.13, duration: 0.6, peak: 0.06 }, // G#5
-      { freq: 987.77, start: now + 0.27, duration: 0.85, peak: 0.068 }, // B5
+      { freq: 659.25, start: now, duration: 0.45, peak: 0.075 }, // E5
+      { freq: 880.0, start: now + 0.19, duration: 0.65, peak: 0.085 }, // A5
     ]
 
     for (const note of notes) {
@@ -212,12 +144,12 @@ export function playSoftClinicChime(): void {
       overtone.frequency.setValueAtTime(note.freq * 2, note.start)
 
       gain.gain.setValueAtTime(0.0001, note.start)
-      gain.gain.linearRampToValueAtTime(note.peak, note.start + 0.03)
-      gain.gain.exponentialRampToValueAtTime(0.0006, note.start + note.duration)
+      gain.gain.linearRampToValueAtTime(note.peak, note.start + 0.025)
+      gain.gain.exponentialRampToValueAtTime(0.0008, note.start + note.duration)
 
       overtoneGain.gain.setValueAtTime(0.0001, note.start)
-      overtoneGain.gain.linearRampToValueAtTime(note.peak * 0.12, note.start + 0.025)
-      overtoneGain.gain.exponentialRampToValueAtTime(0.0004, note.start + note.duration * 0.65)
+      overtoneGain.gain.linearRampToValueAtTime(note.peak * 0.18, note.start + 0.02)
+      overtoneGain.gain.exponentialRampToValueAtTime(0.0005, note.start + note.duration * 0.7)
 
       osc.connect(gain)
       overtone.connect(overtoneGain)
@@ -226,92 +158,17 @@ export function playSoftClinicChime(): void {
 
       osc.start(note.start)
       overtone.start(note.start)
-      osc.stop(note.start + note.duration + 0.03)
-      overtone.stop(note.start + note.duration + 0.03)
+      osc.stop(note.start + note.duration + 0.02)
+      overtone.stop(note.start + note.duration + 0.02)
     }
   } catch {
     // Silent fallback.
   }
 }
 
-const DIGIT_WORDS_ID = [
-  'kosong',
-  'satu',
-  'dua',
-  'tiga',
-  'empat',
-  'lima',
-  'enam',
-  'tujuh',
-  'delapan',
-  'sembilan',
-]
-
 function formatSpokenQueueNumber(queueNo: string): string {
-  const match = queueNo.trim().match(/^([A-Za-z]+)[\s-]*(\d+)$/)
-  if (!match) return queueNo.replace(/-/g, ' ')
-  const prefix = match[1].toUpperCase()
-  const rawDigits = match[2]
-  const numeric = parseInt(rawDigits, 10)
-  // "A-01" -> "A kosong satu", "A-12" -> "A 12" (natural Indonesian speech)
-  if (rawDigits.length === 2 && rawDigits.startsWith('0') && numeric >= 1 && numeric <= 9) {
-    return `${prefix} kosong ${DIGIT_WORDS_ID[numeric]}`
-  }
-  return `${prefix} ${numeric}`
-}
-
-function friendlyFirstName(fullName: string): string {
-  const cleaned = fullName.trim().replace(/\s+/g, ' ')
-  if (!cleaned) return ''
-  const parts = cleaned.split(' ')
-  // Keep 1st name (or 1st+2nd if first token is an initial like "M.")
-  if (parts.length >= 2 && parts[0].replace('.', '').length <= 2) {
-    return `${parts[0]} ${parts[1]}`
-  }
-  return parts[0]
-}
-
-function buildAnnouncementScript(
-  queueNo: string,
-  patientName: string,
-  presetId: ClinicVoicePresetId,
-  isRecall: boolean
-): string {
-  const spokenQueue = formatSpokenQueueNumber(queueNo)
-  const firstName = friendlyFirstName(patientName)
-  const fullName = patientName.trim()
-
-  if (presetId === 'formal') {
-    if (isRecall) {
-      return fullName
-        ? `Panggilan ulang, nomor antrean ${spokenQueue}, atas nama ${fullName}, silakan menuju ruang pemeriksaan.`
-        : `Panggilan ulang, nomor antrean ${spokenQueue}, silakan menuju ruang pemeriksaan.`
-    }
-    return fullName
-      ? `Nomor antrean ${spokenQueue}, atas nama ${fullName}, silakan menuju ruang pemeriksaan.`
-      : `Nomor antrean ${spokenQueue}, silakan menuju ruang pemeriksaan.`
-  }
-
-  if (presetId === 'manis') {
-    if (isRecall) {
-      return firstName
-        ? `Halo, Kak ${firstName}. Panggilan ulang untuk antrean ${spokenQueue} ya. Ruang pemeriksaan sudah siap, silakan masuk.`
-        : `Halo. Panggilan ulang untuk antrean ${spokenQueue} ya. Silakan masuk ke ruang pemeriksaan.`
-    }
-    return firstName
-      ? `Permisi, Kak ${firstName}. Giliran antrean ${spokenQueue} sudah siap ya. Silakan masuk ke ruang pemeriksaan.`
-      : `Permisi. Giliran antrean ${spokenQueue} sudah siap ya. Silakan masuk ke ruang pemeriksaan.`
-  }
-
-  // Default: 'lembut' (Lembut & Hangat)
-  if (isRecall) {
-    return firstName
-      ? `Halo, Kak ${firstName}. Panggilan ulang untuk nomor antrean ${spokenQueue} ya. Silakan menuju ruang pemeriksaan.`
-      : `Halo. Panggilan ulang untuk nomor antrean ${spokenQueue} ya. Silakan menuju ruang pemeriksaan.`
-  }
-  return firstName
-    ? `Halo, Kak ${firstName}. Nomor antrean ${spokenQueue} ya. Silakan masuk ke ruang pemeriksaan.`
-    : `Halo. Nomor antrean ${spokenQueue} ya. Silakan masuk ke ruang pemeriksaan.`
+  // Replace hyphen so Indonesian TTS reads "A 01" naturally instead of saying "strip".
+  return queueNo.replace(/-/g, ' ')
 }
 
 export function vibratePatientAlert(): void {
@@ -327,7 +184,7 @@ export function vibratePatientAlert(): void {
 export function announceClinicCall(
   queueNo: string,
   patientName: string,
-  options?: { vibrate?: boolean; isRecall?: boolean; preset?: ClinicVoicePresetId }
+  options?: { vibrate?: boolean }
 ): void {
   if (options?.vibrate) {
     vibratePatientAlert()
@@ -337,17 +194,15 @@ export function announceClinicCall(
 
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
 
-  const preset = getPresetConfig(options?.preset)
-  const text = buildAnnouncementScript(
-    queueNo,
-    patientName,
-    preset.id,
-    Boolean(options?.isRecall)
-  )
-
-  const speakNow = () => {
+  const speak = () => {
     try {
       window.speechSynthesis.cancel()
+      const spokenQueue = formatSpokenQueueNumber(queueNo)
+      const cleanName = patientName.trim()
+      const text = cleanName
+        ? `Nomor antrean ${spokenQueue}, atas nama ${cleanName}, silakan menuju ruang pemeriksaan.`
+        : `Nomor antrean ${spokenQueue}, silakan menuju ruang pemeriksaan.`
+
       const utter = new SpeechSynthesisUtterance(text)
       const voice = selectFemaleIndonesianVoice()
       if (voice) {
@@ -356,8 +211,9 @@ export function announceClinicCall(
       } else {
         utter.lang = 'id-ID'
       }
-      utter.rate = preset.rate
-      utter.pitch = preset.pitch
+      // Smooth, calm female cadence
+      utter.rate = 0.9
+      utter.pitch = 1.05
       utter.volume = 1
       window.speechSynthesis.speak(utter)
     } catch {
@@ -365,6 +221,6 @@ export function announceClinicCall(
     }
   }
 
-  // Slight pause so the warm 3-note chime blooms cleanly before the voice greets.
-  setTimeout(speakNow, 460)
+  // Slight pause so the soft chime finishes its first interval before speech begins.
+  setTimeout(speak, 340)
 }
