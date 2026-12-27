@@ -1,12 +1,14 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   ArrowLeft,
   ArrowRight,
+  BellRing,
   CalendarDays,
   Check,
+  Clock,
   Copy,
   Eye,
   FileText,
@@ -17,6 +19,8 @@ import {
   Smartphone,
   Stethoscope,
   User,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react'
 import { PatientBrand, PatientThemeButton } from '@/components/patient/PatientBrand'
@@ -24,8 +28,15 @@ import FollowUpCard from '@/components/patient/FollowUpCard'
 import ToothChart from '@/components/patient/ToothChart'
 import AllergyAlertBanner from '@/components/patient/AllergyBadge'
 import VisitRecordCard from '@/components/patient/VisitRecordCard'
+import QueueCallAlertModal from '@/components/patient/QueueCallAlertModal'
 import PhotoLightbox, { type LightboxPhoto } from '@/components/admin/PhotoLightbox'
 import { useDarkMode } from '@/components/ui/sanctuary'
+import {
+  announceClinicCall,
+  playSoftClinicChime,
+  unlockClinicAudio,
+  warmClinicVoices,
+} from '@/lib/clinic-voice'
 import { DEFAULT_LEGEND, DEFAULT_TEETH_QUADRANTS, formatDateID, formatRupiah } from '@/lib/ui-theme'
 import type { PortalNextControl, PortalQueue, PortalVisit } from '@/types/patient-portal'
 
@@ -100,6 +111,20 @@ export default function PatientDemoSandbox() {
   const [editingProfile, setEditingProfile] = useState(false)
   const [profileDraft, setProfileDraft] = useState(patient)
   const [activeQueue, setActiveQueue] = useState<PortalQueue | null>(null)
+  const [soundEnabled, setSoundEnabled] = useState(false)
+  const [callAlert, setCallAlert] = useState<{ open: boolean; isRecall: boolean }>({
+    open: false,
+    isRecall: false,
+  })
+  const [countdownSec, setCountdownSec] = useState<number | null>(null)
+  const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  useEffect(() => {
+    warmClinicVoices()
+    return () => {
+      if (countdownTimerRef.current) clearInterval(countdownTimerRef.current)
+    }
+  }, [])
 
   useEffect(() => {
     let mounted = true
@@ -235,7 +260,122 @@ export default function PatientDemoSandbox() {
     []
   )
 
+  const clearCallCountdown = () => {
+    if (countdownTimerRef.current) {
+      clearInterval(countdownTimerRef.current)
+      countdownTimerRef.current = null
+    }
+    setCountdownSec(null)
+  }
+
+  const sendDemoSystemNotification = async (queueLabel: string, patientName: string, isRecall: boolean) => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return
+    if (Notification.permission !== 'granted') return
+    const title = isRecall
+      ? `Panggilan Ulang — Nomor ${queueLabel}`
+      : `Giliran Anda — Nomor ${queueLabel}`
+    const body = `${patientName}, silakan menuju ruang pemeriksaan Salsabila Dental Clinic.`
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration()
+        if (reg && typeof reg.showNotification === 'function') {
+          await reg.showNotification(title, {
+            body,
+            icon: '/icons/icon-192.png',
+            badge: '/icons/icon-192.png',
+            tag: 'salsa-demo-queue-call',
+          })
+          return
+        }
+      }
+      new Notification(title, { body, icon: '/icons/icon-192.png' })
+    } catch {
+      // Fall back quietly to the in-app pop-up modal + vibration + voice.
+    }
+  }
+
+  const triggerSimulatedCall = (forceRecall?: boolean) => {
+    const current = activeQueue
+    if (!current) return
+    const isRecall = forceRecall ?? current.status === 'CALLED'
+    const nowIso = new Date().toISOString()
+
+    setActiveQueue({
+      ...current,
+      status: 'CALLED',
+      statusLabel: 'Sedang dilayani',
+      position: 0,
+      servingLabel: current.label,
+      calledAt: nowIso,
+    })
+    setCallAlert({ open: true, isRecall })
+    announceClinicCall(current.label, patient.name, { vibrate: true })
+    void sendDemoSystemNotification(current.label, patient.name, isRecall)
+  }
+
+  const handleSimulateCallNow = () => {
+    clearCallCountdown()
+    unlockClinicAudio()
+    setSoundEnabled(true)
+    triggerSimulatedCall()
+  }
+
+  const handleSimulateDelayedCall = async () => {
+    if (!activeQueue) return
+    clearCallCountdown()
+    unlockClinicAudio()
+    setSoundEnabled(true)
+
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      if (Notification.permission === 'default') {
+        try {
+          const perm = await Notification.requestPermission()
+          if (perm === 'granted') {
+            showNotice('Izin notifikasi aktif · Panggilan masuk dalam 5 detik')
+          } else {
+            showNotice('Notifikasi browser ditolak · Pop-up & suara tetap berjalan 5 detik lagi')
+          }
+        } catch {
+          showNotice('Panggilan simulasi masuk dalam 5 detik')
+        }
+      } else if (Notification.permission === 'granted') {
+        showNotice('Panggilan masuk dalam 5 detik · Coba pindah tab/layar untuk cek notif')
+      } else {
+        showNotice('Pop-up & suara masuk 5 detik lagi (izin notif browser nonaktif)')
+      }
+    } else {
+      showNotice('Panggilan simulasi masuk dalam 5 detik')
+    }
+
+    let remaining = 5
+    setCountdownSec(remaining)
+    countdownTimerRef.current = setInterval(() => {
+      remaining -= 1
+      if (remaining <= 0) {
+        clearCallCountdown()
+        triggerSimulatedCall()
+      } else {
+        setCountdownSec(remaining)
+      }
+    }, 1000)
+  }
+
+  const toggleDemoSound = () => {
+    setSoundEnabled((prev) => {
+      const next = !prev
+      if (next) {
+        unlockClinicAudio()
+        playSoftClinicChime()
+        showNotice('Suara panggilan otomatis aktif di perangkat Anda')
+      } else {
+        showNotice('Suara panggilan dimatikan')
+      }
+      return next
+    })
+  }
+
   const takeSimulatedQueue = () => {
+    clearCallCountdown()
     setActiveQueue({
       id: 999,
       number: 4,
@@ -245,6 +385,7 @@ export default function PatientDemoSandbox() {
       position: 2,
       waitingCount: 3,
       servingLabel: 'A-02',
+      calledAt: null,
       date: new Date().toISOString(),
     })
     showNotice('Simulasi antrean A-04 dibuat (hanya di browser Anda)')
@@ -493,16 +634,52 @@ export default function PatientDemoSandbox() {
                       <div className="pl-5">
                         <p className="text-xs text-[var(--pp-secondary)]">Sedang Dilayani</p>
                         <p className="mt-1 font-editorial text-4xl font-normal leading-none tracking-tight tabular-nums text-[var(--pp-text)] md:text-5xl">
-                          A-02
+                          {activeQueue?.servingLabel || 'A-02'}
                         </p>
                       </div>
                     </div>
 
                     {activeQueue ? (
-                      <p className="text-xs sm:text-sm leading-relaxed tabular-nums text-pretty text-[var(--pp-secondary)]">
-                        Anda berada di posisi ke-{activeQueue.position} dari{' '}
-                        {activeQueue.waitingCount} antrean yang menunggu.
-                      </p>
+                      <div className="space-y-3">
+                        <p className="text-xs sm:text-sm leading-relaxed tabular-nums text-pretty text-[var(--pp-secondary)]">
+                          {activeQueue.status === 'CALLED'
+                            ? 'Giliran Anda saat ini. Silakan menuju ruang pemeriksaan.'
+                            : `Anda berada di posisi ke-${activeQueue.position} dari ${activeQueue.waitingCount} antrean yang menunggu.`}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={toggleDemoSound}
+                            aria-pressed={soundEnabled}
+                            className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                              soundEnabled
+                                ? 'border-emerald-600/30 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300'
+                                : 'border-[var(--pp-hairline)] bg-[var(--pp-soft)] text-[var(--pp-secondary)] hover:border-[var(--pp-accent)] hover:text-[var(--pp-text)]'
+                            }`}
+                          >
+                            {soundEnabled ? (
+                              <Volume2 className="h-3.5 w-3.5 shrink-0" />
+                            ) : (
+                              <VolumeX className="h-3.5 w-3.5 shrink-0" />
+                            )}
+                            <span>
+                              {soundEnabled ? 'Suara Panggilan Aktif' : 'Aktifkan Suara Panggilan'}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleSimulateCallNow}
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--pp-accent)]/35 bg-[var(--pp-accent-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--pp-accent)] hover:bg-[var(--pp-accent)] hover:text-white dark:hover:text-[#120E0F] transition-colors cursor-pointer"
+                          >
+                            <BellRing className="h-3.5 w-3.5 shrink-0" />
+                            <span>
+                              {activeQueue.status === 'CALLED'
+                                ? 'Tes Panggil Ulang'
+                                : 'Tes Dipanggil'}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
                     ) : null}
 
                     <div className="flex items-center justify-between border-t border-[var(--pp-hairline)] pt-3.5">
@@ -699,7 +876,7 @@ export default function PatientDemoSandbox() {
                       <div className="border-r border-[var(--pp-hairline)] pr-4">
                         <p className="text-xs text-[var(--pp-secondary)]">Sedang Dilayani</p>
                         <p className="mt-1 font-editorial text-4xl font-normal leading-none tabular-nums text-[var(--pp-text)] md:text-5xl">
-                          A-02
+                          {activeQueue?.servingLabel || 'A-02'}
                         </p>
                       </div>
                       <div className="pl-5 text-right">
@@ -715,7 +892,7 @@ export default function PatientDemoSandbox() {
                     </div>
 
                     {activeQueue ? (
-                      <div className="space-y-2.5">
+                      <div className="space-y-3">
                         <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--pp-hairline)] bg-[var(--pp-soft)] px-4 py-3 text-xs text-[var(--pp-secondary)]">
                           <span>
                             Status:{' '}
@@ -724,12 +901,86 @@ export default function PatientDemoSandbox() {
                             </strong>
                           </span>
                           <span className="font-mono-tech text-xs tabular-nums">
-                            Posisi {activeQueue.position}
+                            {activeQueue.status === 'CALLED'
+                              ? 'Silakan menuju ruang periksa'
+                              : `Posisi ${activeQueue.position}`}
                           </span>
                         </div>
+
+                        {/* 1:1 Sound Toggle (Matches Real PWA) */}
+                        <button
+                          type="button"
+                          onClick={toggleDemoSound}
+                          aria-pressed={soundEnabled}
+                          className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                            soundEnabled
+                              ? 'border-emerald-600/30 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300'
+                              : 'border-[var(--pp-hairline)] bg-[var(--pp-soft)] text-[var(--pp-secondary)] hover:border-[var(--pp-accent)] hover:text-[var(--pp-text)]'
+                          }`}
+                        >
+                          {soundEnabled ? (
+                            <Volume2 className="h-3.5 w-3.5 shrink-0" />
+                          ) : (
+                            <VolumeX className="h-3.5 w-3.5 shrink-0" />
+                          )}
+                          <span>
+                            {soundEnabled ? 'Suara Panggilan Aktif' : 'Aktifkan Suara Panggilan'}
+                          </span>
+                        </button>
+
+                        {/* Interactive Call Simulation Box */}
+                        <div className="rounded-2xl border border-dashed border-[var(--pp-accent)]/35 bg-[var(--pp-accent-soft)]/45 p-3.5 space-y-2.5">
+                          <div className="space-y-0.5">
+                            <p className="text-xs font-semibold text-[var(--pp-text)]">
+                              Rasakan Pengalaman Dipanggil Klinik (1:1 Asli)
+                            </p>
+                            <p className="text-[11px] leading-relaxed text-[var(--pp-secondary)]">
+                              Uji langsung pop-up layar, getar HP, suara panggilan perempuan, serta
+                              notifikasi background persis seperti saat antrean Anda dipanggil.
+                            </p>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={handleSimulateCallNow}
+                              className="pp-accent-btn inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold cursor-pointer"
+                            >
+                              <BellRing className="h-3.5 w-3.5 shrink-0" />
+                              <span>
+                                {activeQueue.status === 'CALLED'
+                                  ? 'Simulasikan Panggil Ulang'
+                                  : 'Simulasikan Dipanggil'}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={
+                                countdownSec !== null
+                                  ? () => {
+                                      clearCallCountdown()
+                                      showNotice('Hitung mundur panggilan dibatalkan')
+                                    }
+                                  : handleSimulateDelayedCall
+                              }
+                              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--pp-hairline)] bg-[var(--pp-elevated)] hover:border-[var(--pp-accent)] px-4 text-xs font-semibold text-[var(--pp-text)] transition-colors cursor-pointer"
+                            >
+                              <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--pp-accent)]" />
+                              <span className="tabular-nums">
+                                {countdownSec !== null
+                                  ? `Batal (${countdownSec} dtk)...`
+                                  : 'Tes Notif Layar (5 dtk)'}
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+
                         <button
                           type="button"
                           onClick={() => {
+                            clearCallCountdown()
+                            setCallAlert({ open: false, isRecall: false })
                             setActiveQueue(null)
                             showNotice('Simulasi antrean direset')
                           }}
@@ -1084,6 +1335,14 @@ export default function PatientDemoSandbox() {
           </div>
         </div>
       ) : null}
+
+      <QueueCallAlertModal
+        open={callAlert.open}
+        queueLabel={activeQueue?.label || 'A-04'}
+        patientName={patient.name}
+        isRecall={callAlert.isRecall}
+        onClose={() => setCallAlert((prev) => ({ ...prev, open: false }))}
+      />
 
       <PhotoLightbox
         theme={theme}
