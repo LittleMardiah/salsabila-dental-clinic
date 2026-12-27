@@ -435,8 +435,8 @@ export default function AdminDashboardPage() {
     )
   }, [queues, queueSearch])
 
-  const playChimeAndVoice = (queueNo: string, name: string) => {
-    announceClinicCall(queueNo, name)
+  const playChimeAndVoice = (queueNo: string, name: string, isRecall = false) => {
+    announceClinicCall(queueNo, name, { isRecall })
   }
 
   const callQueue = async (queue: QueueItem) => {
@@ -454,7 +454,7 @@ export default function AdminDashboardPage() {
       })
       const qNo = formatQueueNumber(queue.queueNumber)
       toast.success(isAlreadyCalled ? `${qNo} dipanggil ulang (Simulasi)` : `${qNo} dipanggil (Simulasi)`)
-      playChimeAndVoice(qNo, queue.patientName)
+      playChimeAndVoice(qNo, queue.patientName, isAlreadyCalled)
       pushDemoAudit(
         'CALL_QUEUE',
         `${isAlreadyCalled ? 'Memanggil ulang' : 'Memanggil'} antrean ${qNo} atas nama ${queue.patientName}.`
@@ -475,8 +475,9 @@ export default function AdminDashboardPage() {
         return
       }
       const qNo = formatQueueNumber(queue.queueNumber)
-      toast.success(data.is_recall || isAlreadyCalled ? `${qNo} dipanggil ulang` : `${qNo} dipanggil`)
-      playChimeAndVoice(qNo, queue.patientName)
+      const recalled = Boolean(data.is_recall || isAlreadyCalled)
+      toast.success(recalled ? `${qNo} dipanggil ulang` : `${qNo} dipanggil`)
+      playChimeAndVoice(qNo, queue.patientName, recalled)
       fetchQueues(true)
     } catch {
       toast.error('Gagal memanggil antrean')

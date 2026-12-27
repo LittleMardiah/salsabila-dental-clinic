@@ -91,7 +91,7 @@ export default function QueueCallAlertModal({
 
           <button
             type="button"
-            onClick={() => announceClinicCall(queueLabel, patientName, { vibrate: false })}
+            onClick={() => announceClinicCall(queueLabel, patientName, { vibrate: false, isRecall })}
             className="w-full min-h-10 inline-flex items-center justify-center gap-2 rounded-full border border-[#221A1B]/12 dark:border-[#F6EFEA]/15 bg-[#F5EFEA]/70 dark:bg-white/5 hover:border-[#8B4F4F] dark:hover:border-[#E5A6A6] text-xs font-medium text-[#221A1B] dark:text-[#F6EFEA] transition-colors cursor-pointer"
           >
             <Volume2 className="w-3.5 h-3.5 text-[#8B4F4F] dark:text-[#E5A6A6]" />

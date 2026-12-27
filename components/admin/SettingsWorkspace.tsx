@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   AlertTriangle,
   Archive,
@@ -17,9 +17,19 @@ import {
   RotateCcw,
   ShieldCheck,
   Upload,
+  Volume2,
   X,
 } from 'lucide-react'
 import AdminModal from '@/components/admin/AdminModal'
+import {
+  CLINIC_VOICE_PRESETS,
+  announceClinicCall,
+  getActiveVoiceLabel,
+  getClinicVoicePreset,
+  setClinicVoicePreset,
+  warmClinicVoices,
+  type ClinicVoicePresetId,
+} from '@/lib/clinic-voice'
 
 export interface MenuPrefsState {
   antrian: boolean
@@ -160,6 +170,29 @@ export default function SettingsWorkspace({
 }: SettingsWorkspaceProps) {
   const [guideOpen, setGuideOpen] = useState(false)
   const [guideTab, setGuideTab] = useState<'backup' | 'restore'>('backup')
+  const [voicePreset, setVoicePreset] = useState<ClinicVoicePresetId>('lembut')
+  const [activeVoiceName, setActiveVoiceName] = useState<string>(
+    'Suara Perempuan Indonesia (Bawaan Perangkat)'
+  )
+
+  useEffect(() => {
+    setVoicePreset(getClinicVoicePreset())
+    warmClinicVoices()
+    const syncLabel = () => setActiveVoiceName(getActiveVoiceLabel())
+    syncLabel()
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.addEventListener?.('voiceschanged', syncLabel)
+      return () => {
+        window.speechSynthesis.removeEventListener?.('voiceschanged', syncLabel)
+      }
+    }
+  }, [])
+
+  const handleSelectVoicePreset = (next: ClinicVoicePresetId) => {
+    setVoicePreset(next)
+    setClinicVoicePreset(next)
+    announceClinicCall('A-01', 'Nadia', { preset: next })
+  }
 
   const isDriveConnected = gdriveConnected && !driveStorage?.reconnectRequired
   const reconnectRequired = Boolean(driveStorage?.reconnectRequired)
@@ -251,8 +284,9 @@ export default function SettingsWorkspace({
 
       {/* Split-Column Settings Grid (lg:grid-cols-12 gap-6) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column (lg:col-span-5): Preferensi Tampilan Menu */}
-        <section className="lg:col-span-5 adm-card rounded-2xl p-5 space-y-4">
+        {/* Left Column (lg:col-span-5): Preferensi Tampilan Menu + Gaya Suara Panggilan */}
+        <div className="lg:col-span-5 space-y-5">
+        <section className="adm-card rounded-2xl p-5 space-y-4">
           <div className="flex items-start gap-3 pb-3.5 border-b border-[var(--adm-hairline)]">
             <div className="h-9 w-9 shrink-0 rounded-xl bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] flex items-center justify-center text-[var(--adm-text-muted)]">
               <Eye className="w-4 h-4" strokeWidth={1.8} />
@@ -337,6 +371,73 @@ export default function SettingsWorkspace({
             <span>{savingPrefs ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
           </button>
         </section>
+
+        {/* Panel Suara Panggilan Antrean */}
+        <section className="adm-card rounded-2xl p-5 space-y-4">
+          <div className="flex items-start justify-between gap-3 pb-3.5 border-b border-[var(--adm-hairline)]">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="h-9 w-9 shrink-0 rounded-xl bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] flex items-center justify-center text-[var(--adm-accent)]">
+                <Volume2 className="w-4 h-4" strokeWidth={1.85} />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-[var(--adm-text)]">
+                  Suara Panggilan Antrean
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--adm-text-muted)]">
+                  Pilih gaya sapaan suara perempuan &amp; uji langsung di perangkat ini.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            {CLINIC_VOICE_PRESETS.map((preset) => {
+              const active = voicePreset === preset.id
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handleSelectVoicePreset(preset.id)}
+                  aria-pressed={active}
+                  className={`w-full text-left px-3.5 py-3 rounded-xl border transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                    active
+                      ? 'bg-[var(--adm-accent-soft)]/70 border-[var(--adm-accent)] text-[var(--adm-text)]'
+                      : 'adm-recessed hover:border-[var(--adm-border-strong)]'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <span className="block text-sm font-semibold text-[var(--adm-text)]">
+                      {preset.label}
+                    </span>
+                    <span className="block text-[11px] text-[var(--adm-text-subtle)]">
+                      {preset.description}
+                    </span>
+                  </div>
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                      active ? 'bg-[var(--adm-accent)]' : 'bg-[var(--adm-hairline)]'
+                    }`}
+                  />
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="pt-1 flex items-center justify-between gap-3 text-[11px] text-[var(--adm-text-subtle)]">
+            <span className="truncate" title={activeVoiceName}>
+              Suara aktif: <strong className="font-medium text-[var(--adm-text-muted)]">{activeVoiceName}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => announceClinicCall('A-01', 'Nadia', { preset: voicePreset })}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 px-3 rounded-lg bg-[var(--adm-recessed)] border border-[var(--adm-hairline)] hover:border-[var(--adm-accent)] text-xs font-semibold text-[var(--adm-text)] transition-colors cursor-pointer"
+            >
+              <Volume2 className="w-3.5 h-3.5 text-[var(--adm-accent)]" />
+              <span>Coba Suara</span>
+            </button>
+          </div>
+        </section>
+        </div>
 
         {/* Right Column (lg:col-span-7): Google Drive Quota, Local ZIP & Drive Sync/Restore */}
         <div className="lg:col-span-7 space-y-5">

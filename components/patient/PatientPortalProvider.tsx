@@ -156,7 +156,7 @@ export default function PatientPortalProvider({ children }: { children: React.Re
 
     // Always vibrate & attempt soft female voice announcement (works seamlessly
     // on desktop & when patient tapped "Aktifkan Suara Panggilan" on mobile).
-    announceClinicCall(q.label, patientName, { vibrate: true })
+    announceClinicCall(q.label, patientName, { vibrate: true, isRecall })
   }, [overview])
 
   const hasActiveQueue = Boolean(overview?.activeQueue)
